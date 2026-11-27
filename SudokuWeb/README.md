@@ -1,0 +1,15 @@
+# Sudoku Solver for the web
+
+Open `index.html` in a browser with the other files in the same folder. The app runs in the browser without any dependencies.
+
+Load the example or clear the board and enter your puzzle. The checkboxes in the technique list show which techniques can make progress. Choose a technique and select **Check technique** to confirm it. Select **Point it out** to see the explanation and highlighted cells. Select **Solve this step** or **Apply eliminations** to change the board. **Undo** restores the previous board and candidate eliminations. Editing a cell directly recalculates the candidates from the numbers currently on the board.
+
+Use **Clear hint** to hide the explanation and highlights and return to **Point it out** without changing the board.
+
+Use **Enter puzzle** to type or paste a full grid as nine lines or one 81-character line. Use `0` or `.` for blank cells, then select **Load puzzle**.
+
+Turn on **Edit candidates** and click a candidate to remove it from view and from the solver's candidate list. Use **Undo** to restore it. Turn off **Edit candidates** to enter digits again.
+
+The browser engine supports naked singles, hidden singles, naked pairs, pointing pairs or triples, hidden pairs, and X-Wing. For elimination techniques it looks for a pattern that immediately creates a naked or hidden single, then falls back to an elimination-only step. It applies at most one placement per step.
+
+To add a technique, register a finder in the `techniques` array in `solver.js`. A finder yields deductions with a reason, supporting cells, and either a placement or candidate removals. The interface builds its technique list from that registry.

@@ -1,0 +1,192 @@
+(function (root) {
+  "use strict";
+
+  const digits = [1, 2, 3, 4, 5, 6, 7, 8, 9];
+  const cells = Array.from({ length: 81 }, (_, index) => index);
+  const row = index => Math.floor(index / 9);
+  const column = index => index % 9;
+  const box = index => Math.floor(row(index) / 3) * 3 + Math.floor(column(index) / 3);
+  const cellName = index => `R${row(index) + 1}C${column(index) + 1}`;
+  const groups = (kind, locate) => digits.map(number => ({
+    name: `${kind} ${number}`,
+    cells: cells.filter(index => locate(index) === number - 1)
+  }));
+  const rows = groups("row", row);
+  const columns = groups("column", column);
+  const boxes = groups("box", box);
+  const units = [...rows, ...columns, ...boxes];
+  const peers = cells.map(index => [...new Set([
+    ...rows[row(index)].cells, ...columns[column(index)].cells, ...boxes[box(index)].cells
+  ])].filter(peer => peer !== index));
+
+  function inspect(values, excluded) {
+    const issues = new Set();
+    const candidates = cells.map(index => values[index] ? [] : digits.filter(digit =>
+      !excluded[index]?.includes(digit) && !peers[index].some(peer => values[peer] === digit)
+    ));
+    for (const unit of units) {
+      for (const digit of digits) {
+        const placed = unit.cells.filter(index => values[index] === digit);
+        if (placed.length > 1) placed.forEach(index => issues.add(index));
+        if (!placed.length && !unit.cells.some(index => candidates[index].includes(digit))) {
+          unit.cells.filter(index => !values[index]).forEach(index => issues.add(index));
+        }
+      }
+    }
+    cells.filter(index => !values[index] && !candidates[index].length).forEach(index => issues.add(index));
+    return { candidates, issues, empty: cells.filter(index => !values[index]).length };
+  }
+
+  function* nakedSingles(candidates) {
+    for (const index of cells) {
+      if (candidates[index].length !== 1) continue;
+      const [digit] = candidates[index];
+      yield { placement: { index, digit }, sources: [],
+        reason: `${digit} is the only candidate in ${cellName(index)}.` };
+    }
+  }
+
+  function* hiddenSingles(candidates) {
+    for (const unit of units) {
+      for (const digit of digits) {
+        const matches = unit.cells.filter(index => candidates[index].includes(digit));
+        if (matches.length !== 1) continue;
+        const [index] = matches;
+        yield { placement: { index, digit }, sources: unit.cells,
+          reason: `${cellName(index)} is the only cell in ${unit.name} that can take ${digit}.` };
+      }
+    }
+  }
+
+  function* nakedPairs(candidates) {
+    for (const unit of units) {
+      const pairs = new Map();
+      for (const index of unit.cells) {
+        if (candidates[index].length !== 2) continue;
+        const key = candidates[index].join("");
+        if (!pairs.has(key)) pairs.set(key, []);
+        pairs.get(key).push(index);
+      }
+      for (const sources of pairs.values()) {
+        if (sources.length !== 2) continue;
+        const pair = candidates[sources[0]];
+        const removals = unit.cells.filter(index => !sources.includes(index)).flatMap(index =>
+          pair.filter(digit => candidates[index].includes(digit)).map(digit => ({ index, digit }))
+        );
+        if (!removals.length) continue;
+        yield { sources, removals,
+          reason: `${sources.map(cellName).join(" and ")} reserve ${pair.join(" and ")} in ${unit.name}.` };
+      }
+    }
+  }
+
+  function* pointingPairs(candidates) {
+    for (const unit of boxes) {
+      for (const digit of digits) {
+        const sources = unit.cells.filter(index => candidates[index].includes(digit));
+        if (sources.length < 2 || sources.length > 3) continue;
+        for (const [lines, locate] of [[rows, row], [columns, column]]) {
+          const line = lines[locate(sources[0])];
+          if (!sources.every(index => line.cells.includes(index))) continue;
+          const removals = line.cells.filter(index =>
+            !unit.cells.includes(index) && candidates[index].includes(digit)
+          ).map(index => ({ index, digit }));
+          if (!removals.length) continue;
+          yield { sources, removals,
+            reason: `All candidates for ${digit} in ${unit.name} lie in ${line.name}.` };
+        }
+      }
+    }
+  }
+
+  function* hiddenPairs(candidates) {
+    for (const unit of units) {
+      const pairs = new Map();
+      for (const digit of digits) {
+        const positions = unit.cells.filter(index => candidates[index].includes(digit));
+        if (positions.length !== 2) continue;
+        const key = positions.join(",");
+        if (!pairs.has(key)) pairs.set(key, { sources: positions, digits: [] });
+        pairs.get(key).digits.push(digit);
+      }
+      for (const { sources, digits: pair } of pairs.values()) {
+        if (pair.length !== 2) continue;
+        const removals = sources.flatMap(index => candidates[index]
+          .filter(digit => !pair.includes(digit)).map(digit => ({ index, digit })));
+        if (!removals.length) continue;
+        yield { sources, removals,
+          reason: `In ${unit.name}, ${pair.join(" and ")} can only go in ${sources.map(cellName).join(" and ")}. Remove the other candidates from those two cells.` };
+      }
+    }
+  }
+
+  function* xWings(candidates) {
+    const orientations = [
+      { bases: rows, covers: columns, coverIndex: column },
+      { bases: columns, covers: rows, coverIndex: row }
+    ];
+    for (const { bases, covers, coverIndex } of orientations) {
+      for (const digit of digits) {
+        const byPositions = new Map();
+        for (const base of bases) {
+          const positions = base.cells.filter(index => candidates[index].includes(digit));
+          if (positions.length !== 2) continue;
+          const key = positions.map(coverIndex).join(",");
+          if (!byPositions.has(key)) byPositions.set(key, []);
+          byPositions.get(key).push({ base, positions });
+        }
+        for (const matches of byPositions.values()) {
+          if (matches.length !== 2) continue;
+          const [first, second] = matches;
+          const sources = [...first.positions, ...second.positions];
+          const crossed = first.positions.map(index => covers[coverIndex(index)]);
+          const removals = crossed.flatMap(cover => cover.cells
+            .filter(index => !sources.includes(index) && candidates[index].includes(digit))
+            .map(index => ({ index, digit })));
+          if (!removals.length) continue;
+          yield { sources, removals,
+            reason: `In ${first.base.name} and ${second.base.name}, ${digit} can only go in ${crossed.map(cover => cover.name).join(" and ")}. Each of the crossed lines must get its ${digit} in a corner of the X-Wing, so remove ${digit} from the other cells in those lines.` };
+        }
+      }
+    }
+  }
+
+  const techniques = [
+    { id: "naked-single", name: "Naked single", find: nakedSingles },
+    { id: "hidden-single", name: "Hidden single", find: hiddenSingles },
+    { id: "naked-pair", name: "Naked pair", find: nakedPairs },
+    { id: "pointing", name: "Pointing pair or triple", find: pointingPairs },
+    { id: "hidden-pair", name: "Hidden pair", find: hiddenPairs },
+    { id: "x-wing", name: "X-Wing", find: xWings }
+  ];
+
+  function eliminate(candidates, removals) {
+    const result = candidates.slice();
+    for (const { index, digit } of removals) {
+      result[index] = (result[index] || []).filter(candidate => candidate !== digit);
+    }
+    return result;
+  }
+
+  function check(candidates, technique) {
+    let firstElimination = null;
+    const singles = grid => [...nakedSingles(grid), ...hiddenSingles(grid)];
+    const placementKey = ({ placement }) => `${placement.index}:${placement.digit}`;
+    let existing;
+    for (const result of technique.find(candidates)) {
+      if (result.placement) return result;
+      existing ??= new Set(singles(candidates).map(placementKey));
+      const updated = eliminate(candidates, result.removals);
+      const revealed = singles(updated).find(move => !existing.has(placementKey(move)));
+      if (revealed) return {
+        ...result, placement: revealed.placement, reason: `${result.reason} ${revealed.reason}`
+      };
+      firstElimination ??= result;
+    }
+    return firstElimination;
+  }
+
+  const api = { cells, digits, cellName, inspect, techniques, check };
+  if (typeof module === "object" && module.exports) module.exports = api;
+  else root.Sudoku = api;
+})(globalThis);

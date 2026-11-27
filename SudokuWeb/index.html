@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#10252e">
+  <title>Sudoku Solver</title>
+  <link rel="stylesheet" href="style.css">
+  <script defer src="solver.js"></script>
+  <script defer src="app.js"></script>
+</head>
+<body>
+  <main>
+    <header>
+      <h1>Sudoku Solver</h1>
+      <p>Explore your puzzle one deduction at a time.</p>
+    </header>
+    <div class="workspace">
+      <section aria-label="Puzzle">
+        <div class="toolbar">
+          <button id="example" type="button">Load example</button>
+          <button id="hard-example" type="button">Load hard example</button>
+          <button id="clear" type="button">Clear board</button>
+          <button id="undo" type="button" disabled>Undo</button>
+          <label class="toggle"><input id="notes" type="checkbox" checked> Candidates</label>
+          <label class="toggle"><input id="edit-notes" type="checkbox"> Edit candidates</label>
+        </div>
+        <p id="candidate-help" hidden>Click a candidate to remove it. Use Undo to restore it.</p>
+        <details id="puzzle-entry">
+          <summary>Enter puzzle</summary>
+          <form id="puzzle-form">
+            <label for="puzzle-text">Enter nine rows of nine cells or one line of 81 cells. Use 0 or . for blanks.</label>
+            <textarea id="puzzle-text" rows="9" spellcheck="false" autocomplete="off" autocapitalize="off" aria-describedby="puzzle-error"></textarea>
+            <p id="puzzle-error" role="alert"></p>
+            <button type="submit">Load puzzle</button>
+          </form>
+        </details>
+        <div id="board" aria-label="Sudoku board"></div>
+        <p id="board-status" role="status"></p>
+      </section>
+      <section class="panel" aria-labelledby="technique-title">
+        <h2 id="technique-title">Solving techniques</h2>
+        <p>A lit checkbox means the technique can make progress. Select a technique to check it.</p>
+        <ul id="techniques" class="techniques" aria-label="Technique availability"></ul>
+        <button id="check" class="primary" type="button">Check technique</button>
+        <div class="result">
+          <div role="status" aria-atomic="true">
+            <h3 id="result-title">No technique checked</h3>
+            <p id="reason">Enter a puzzle or load the example to get started.</p>
+          </div>
+          <button id="point-out" type="button" hidden>Point it out</button>
+          <button id="apply" type="button" hidden>Solve this step</button>
+          <button id="clear-hint" type="button" hidden>Clear hint</button>
+        </div>
+      </section>
+    </div>
+  </main>
+</body>
+</html>
