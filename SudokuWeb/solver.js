@@ -186,7 +186,57 @@
     return firstElimination;
   }
 
-  const api = { cells, digits, cellName, inspect, techniques, check };
+  function analyzeSolutions(values) {
+    if (inspect(values, []).issues.size) return { count: 0 };
+    const grid = values.slice();
+    const fullMask = 0b1111111110;
+    const masks = [Array(9).fill(0), Array(9).fill(0), Array(9).fill(0)];
+    const memberships = cells.map(index => [row(index), column(index), box(index)]);
+    function toggle(index, bit) {
+      memberships[index].forEach((unit, kind) => { masks[kind][unit] ^= bit; });
+    }
+    cells.forEach(index => { if (grid[index]) toggle(index, 1 << grid[index]); });
+    let remaining = 50000;
+    let solution;
+    function search(limit) {
+      if (--remaining < 0) return null;
+      let best = -1;
+      let options = [];
+      for (const index of cells) {
+        if (grid[index]) continue;
+        const [r, c, b] = memberships[index];
+        const available = fullMask & ~(masks[0][r] | masks[1][c] | masks[2][b]);
+        if (!available) return 0;
+        const choices = digits.filter(digit => available & (1 << digit));
+        if (best < 0 || choices.length < options.length) {
+          best = index;
+          options = choices;
+          if (choices.length === 1) break;
+        }
+      }
+      if (best < 0) {
+        solution ??= grid.slice();
+        return 1;
+      }
+      let count = 0;
+      for (const digit of options) {
+        grid[best] = digit;
+        const bit = 1 << digit;
+        toggle(best, bit);
+        const found = search(limit - count);
+        toggle(best, bit);
+        grid[best] = 0;
+        if (found === null) return null;
+        count += found;
+        if (count >= limit) break;
+      }
+      return count;
+    }
+    const count = search(2);
+    return count === 1 ? { count, solution } : { count };
+  }
+
+  const api = { cells, digits, cellName, inspect, techniques, check, analyzeSolutions };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Sudoku = api;
 })(globalThis);

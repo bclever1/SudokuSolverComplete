@@ -37,6 +37,15 @@
         </details>
         <div id="board" aria-label="Sudoku board"></div>
         <p id="board-status" role="status"></p>
+        <div class="puzzle-progress">
+          <div class="progress-title">
+            <label for="progress">Puzzle progress</label>
+            <span id="progress-text"></span>
+          </div>
+          <progress id="progress" max="81" value="0" aria-describedby="progress-text"></progress>
+        </div>
+        <button id="check-puzzle" type="button">Check puzzle</button>
+        <p id="puzzle-check-result" role="status"></p>
       </section>
       <section class="panel" aria-labelledby="technique-title">
         <h2 id="technique-title">Solving techniques</h2>

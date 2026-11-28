@@ -1,6 +1,6 @@
 "use strict";
 
-const { cells, digits, cellName, inspect, techniques, check } = Sudoku;
+const { cells, digits, cellName, inspect, techniques, check, analyzeSolutions } = Sudoku;
 const example = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
 const hardExample = "100007090030020008009600500005300900010080002600004000300000010040000007007000300";
 const get = id => document.getElementById(id);
@@ -8,7 +8,9 @@ const pointOutButton = get("point-out");
 const applyButton = get("apply");
 const clearHintButton = get("clear-hint");
 const history = [];
-let state = { values: Array.from(example, Number), excluded: [], applied: [] };
+const startingGrid = new URLSearchParams(window.location.search).get("puzzle") === "hard" ? hardExample : example;
+const startingValues = Array.from(startingGrid, Number);
+let state = { values: startingValues, puzzle: startingValues, excluded: [], applied: [] };
 let view;
 let deduction = null;
 let revealed = false;
@@ -16,6 +18,9 @@ let selectedCell = null;
 let selectedTechnique = techniques[0];
 let evaluatedState;
 let results;
+const puzzleAnalyses = new WeakMap();
+let progressValues;
+let progressPuzzle;
 const techniqueRows = techniques.map(technique => {
   const row = document.createElement("li");
   const indicator = document.createElement("input");
@@ -67,7 +72,7 @@ const grid = cells.map(index => {
     const values = state.values.slice();
     values[index] = digit;
     selectedCell = index;
-    update({ values, excluded: [], applied: state.applied.filter(cell => cell !== index) },
+    update({ ...state, values, excluded: [], manualExcluded: [], applied: state.applied.filter(cell => cell !== index) },
       "Board updated", "Check a technique against the new board.");
   });
   input.addEventListener("keydown", event => {
@@ -95,7 +100,31 @@ function showResult(title, reason) {
   get("reason").textContent = reason;
 }
 
+function originalPuzzleAnalysis() {
+  if (!puzzleAnalyses.has(state.puzzle)) puzzleAnalyses.set(state.puzzle, analyzeSolutions(state.puzzle));
+  return puzzleAnalyses.get(state.puzzle);
+}
+
+function renderProgress() {
+  if (progressValues === state.values && progressPuzzle === state.puzzle) return;
+  progressValues = state.values;
+  progressPuzzle = state.puzzle;
+  get("puzzle-check-result").textContent = "";
+  const { solution } = originalPuzzleAnalysis();
+  const filled = state.values.filter(Boolean).length;
+  if (!solution) {
+    const complete = filled === 81 && !inspect(state.values, []).issues.size;
+    get("progress").value = complete ? 81 : 0;
+    get("progress-text").textContent = complete ? "81 of 81 correct" : `${filled} filled · correctness unverified`;
+    return;
+  }
+  const correct = cells.filter(index => state.values[index] === solution[index]).length;
+  get("progress").value = correct;
+  get("progress-text").textContent = `${correct} of 81 correct`;
+}
+
 function render() {
+  renderProgress();
   if (evaluatedState !== state) {
     evaluatedState = state;
     const excluded = cells.map(index => [
@@ -184,7 +213,7 @@ function removeCandidate(index, digit) {
 
 function replaceBoard(values) {
   selectedCell = null;
-  update({ values, excluded: [], applied: [] }, "Board ready", "Choose a technique and check for a step.");
+  update({ values, puzzle: values, excluded: [], applied: [] }, "Board ready", "Choose a technique and check for a step.");
 }
 
 get("example").addEventListener("click", () => replaceBoard(Array.from(example, Number)));
@@ -224,6 +253,23 @@ get("puzzle-form").addEventListener("submit", event => {
 });
 get("notes").addEventListener("change", render);
 get("edit-notes").addEventListener("change", render);
+get("check-puzzle").addEventListener("click", () => {
+  const { solution } = originalPuzzleAnalysis();
+  const filled = state.values.filter(Boolean).length;
+  let message;
+  if (solution) {
+    const mistakes = cells.filter(index => state.values[index] && state.values[index] !== solution[index]).length;
+    if (mistakes) message = mistakes === 1 ? "One filled cell is incorrect." : `${mistakes} filled cells are incorrect.`;
+    else message = filled === 81 ? "Puzzle complete. All cells are correct." : "All filled cells are correct so far.";
+  } else {
+    const { count } = analyzeSolutions(state.values);
+    if (count === 0) message = "The current entries have no valid solution.";
+    else if (count === null) message = "Couldn’t verify a solution for the current entries.";
+    else if (count > 1) message = "The current entries allow more than one solution.";
+    else message = filled === 81 ? "Puzzle complete. All cells are correct." : "The current entries allow exactly one solution.";
+  }
+  get("puzzle-check-result").textContent = message;
+});
 get("undo").addEventListener("click", () => {
   state = history.pop();
   resetDeduction();
@@ -274,8 +320,5 @@ applyButton.addEventListener("click", () => {
   get("check").focus();
 });
 
-if (new URLSearchParams(window.location.search).get("puzzle") === "hard") {
-  state.values = Array.from(hardExample, Number);
-}
 showResult("No technique checked", "Choose a technique, load an example, or clear the board to enter your own.");
 render();

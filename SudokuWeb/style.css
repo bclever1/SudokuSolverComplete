@@ -59,6 +59,18 @@ input[type=checkbox] { accent-color: var(--teal); }
 .edit-candidates .notes button:enabled:hover { background: #e1f1f6; }
 .notes .removed { color: #993c00; text-decoration: line-through; font-weight: 750; }
 #board-status { margin-top: .55rem; }
+.puzzle-progress { margin: .75rem 0; }
+.progress-title { display: flex; align-items: baseline; flex-wrap: wrap; justify-content: space-between; gap: .25rem .75rem; }
+.progress-title label { font-weight: 650; }
+#progress-text { color: var(--muted); }
+#progress { display: block; appearance: none; width: 100%; height: .65rem; margin-top: .4rem; border: 0; border-radius: 1rem; overflow: hidden; background: #d5e3e8; accent-color: var(--teal); }
+#progress::-webkit-progress-bar { background: #d5e3e8; }
+#progress::-webkit-progress-value { background: var(--teal); border-radius: 1rem; transition: width .2s ease; }
+#progress::-moz-progress-bar { background: var(--teal); border-radius: 1rem; }
+@media (prefers-reduced-motion: reduce) {
+  #progress::-webkit-progress-value { transition: none; }
+}
+#puzzle-check-result:not(:empty) { margin-top: .4rem; }
 .panel { background: white; padding: 1.25rem; border: 1px solid var(--line); border-radius: .8rem; }
 .panel > p { margin: .35rem 0 1.25rem; }
 .techniques { display: grid; gap: .35rem; list-style: none; margin: 0; padding: 0; }

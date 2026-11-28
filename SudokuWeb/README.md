@@ -8,6 +8,8 @@ Use **Clear hint** to hide the explanation and highlights and return to **Point 
 
 Use **Enter puzzle** to type or paste a full grid as nine lines or one 81-character line. Use `0` or `.` for blank cells, then select **Load puzzle**.
 
+For a loaded puzzle with one solution, **Puzzle progress** counts correctly filled cells, including the starting clues. **Check puzzle** reports whether the filled cells are correct. For a grid without a verified unique solution, it checks whether the current entries admit any solutions.
+
 Turn on **Edit candidates** and click a candidate to remove it from view and from the solver's candidate list. Use **Undo** to restore it. Turn off **Edit candidates** to enter digits again.
 
 The browser engine supports naked singles, hidden singles, naked pairs, pointing pairs or triples, hidden pairs, and X-Wing. For elimination techniques it looks for a pattern that immediately creates a naked or hidden single, then falls back to an elimination-only step. It applies at most one placement per step.
