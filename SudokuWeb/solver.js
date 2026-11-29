@@ -309,6 +309,75 @@
     }
   }
 
+  function* alternatingInferenceChains(candidates) {
+    const byCell = candidates.map((options, index) => options.map(digit => ({
+      index, digit, id: index * 9 + digit - 1, strong: [], weak: []
+    })));
+    const nodes = byCell.flat();
+    function addStrong(pair) {
+      if (pair.length !== 2) return;
+      const [a, b] = pair;
+      if (a.strong.includes(b)) return;
+      a.strong.push(b);
+      b.strong.push(a);
+    }
+    byCell.forEach(addStrong);
+    for (const unit of units) {
+      for (const digit of digits) {
+        addStrong(unit.cells.flatMap(index => byCell[index].filter(node => node.digit === digit)));
+      }
+    }
+    const starts = nodes.filter(node => node.strong.length);
+    if (!starts.length) return;
+    for (const node of nodes) {
+      node.weak = [
+        ...byCell[node.index].filter(other => other !== node),
+        ...peers[node.index].flatMap(index => byCell[index].filter(other => other.digit === node.digit))
+      ];
+    }
+
+    // Limit hints to chains short enough to follow on the board.
+    const maxLinks = 11;
+    const deductions = new Map();
+    for (const start of starts) {
+      const neighbors = new Set(start.weak);
+      const queue = [{ node: start, length: 0, previous: null }];
+      const seen = new Set([start.id * 2]);
+      for (const entry of queue) {
+        if (entry.length === maxLinks) continue;
+        const length = entry.length + 1;
+        const arrivalIsStrong = length % 2 === 1;
+        const nextNodes = arrivalIsStrong ? entry.node.strong : entry.node.weak;
+        for (const end of nextNodes) {
+          const key = end.id * 2 + Number(arrivalIsStrong);
+          if (seen.has(key)) continue;
+          seen.add(key);
+          const link = { node: end, length, previous: entry };
+          queue.push(link);
+          if (!arrivalIsStrong || length < 3 || end.id <= start.id) continue;
+          const targets = end.weak.filter(candidate => neighbors.has(candidate));
+          if (!targets.length) continue;
+          const removalsKey = targets.map(node => node.id).sort((a, b) => a - b).join(",");
+          if ((deductions.get(removalsKey)?.length ?? Infinity) <= length) continue;
+          const path = [];
+          for (let cursor = link; cursor; cursor = cursor.previous) path.push(cursor.node);
+          path.reverse();
+          const describe = ({ digit, index }) => `${digit} in ${cellName(index)}`;
+          const chain = path.map((node, index) => index
+            ? ` — ${index % 2 ? "strong" : "weak"} — ${describe(node)}`
+            : describe(node)).join("");
+          deductions.set(removalsKey, {
+            length,
+            sources: [...new Set(path.map(node => node.index))],
+            removals: targets.map(({ index, digit }) => ({ index, digit })),
+            reason: `${chain}. At least one end of this chain must be true. Cross out candidates that conflict with both ends.`
+          });
+        }
+      }
+    }
+    yield* [...deductions.values()].sort((a, b) => a.length - b.length);
+  }
+
   const techniques = [
     { id: "naked-single", name: "Naked single", find: nakedSingles },
     { id: "hidden-single", name: "Hidden single", find: hiddenSingles },
@@ -321,7 +390,8 @@
     { id: "skyscraper", name: "Skyscraper", find: skyscrapers },
     { id: "two-string-kite", name: "2-String Kite", find: twoStringKites },
     { id: "xy-wing", name: "XY-Wing", find: xyWings },
-    { id: "w-wing", name: "W-Wing", find: wWings }
+    { id: "w-wing", name: "W-Wing", find: wWings },
+    { id: "aic", name: "Alternating Inference Chain (AIC)", find: alternatingInferenceChains }
   ];
 
   function eliminate(candidates, removals) {
