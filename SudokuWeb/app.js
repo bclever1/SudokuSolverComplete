@@ -23,6 +23,9 @@ let progressValues;
 let progressPuzzle;
 let candidateEntryCell = null;
 let candidateEntryState;
+const savedBoards = new WeakMap();
+let namedSaves = false;
+let listedPuzzle;
 const techniqueRows = techniques.map(technique => {
   const row = document.createElement("li");
   const indicator = document.createElement("input");
@@ -128,6 +131,10 @@ function renderProgress() {
 
 function render() {
   renderProgress();
+  if (listedPuzzle !== state.puzzle) {
+    listedPuzzle = state.puzzle;
+    get("game-name").value = savedBoards.get(state.puzzle)?.name ?? "";
+  }
   if (evaluatedState !== state) {
     evaluatedState = state;
     const excluded = cells.map(index => [
@@ -318,7 +325,9 @@ get("reset-candidates").addEventListener("click", () => {
 
 const saveGameButton = get("save-game");
 const resumeGameButton = get("resume-game");
+const saveCopyButton = get("save-game-copy");
 const saveStatus = get("save-status");
+const savedGames = get("saved-games");
 const saveKey = "sudoku.saved-game.v1";
 const localSave = window.location.protocol === "file:";
 
@@ -333,35 +342,74 @@ function restoreGame(saved) {
   return { ...game, manualExcluded, pencilMarks: customCandidates };
 }
 
-async function useGameSave(saving, automatic = false) {
+async function refreshSavedGames(preferredId = savedGames.value) {
+  if (localSave) return;
+  const response = await fetch("/api/games");
+  if (!response.ok) return;
+  const { games } = await response.json();
+  if (!Array.isArray(games)) return;
+  namedSaves = true;
+  get("game-name-control").hidden = false;
+  get("saved-games-control").hidden = false;
+  saveCopyButton.hidden = false;
+  savedGames.replaceChildren();
+  for (const { id, name } of games) {
+    const option = document.createElement("option");
+    option.value = String(id);
+    option.textContent = name;
+    savedGames.append(option);
+  }
+  if (games.some(game => String(game.id) === String(preferredId))) savedGames.value = String(preferredId);
+}
+
+async function useGameSave(saving, automatic = false, copy = false) {
   if (saveGameButton.disabled) return;
   saveGameButton.disabled = true;
   resumeGameButton.disabled = true;
+  saveCopyButton.disabled = true;
   saveStatus.textContent = saving ? "Saving game…" : "Loading saved game…";
   const before = state;
   try {
     if (saving) {
-      const payload = JSON.stringify({
+      const game = {
         version: 2, values: state.values, puzzle: state.puzzle, applied: state.applied,
         excluded: state.excluded, manualExcluded: state.manualExcluded ?? [],
         pencilMarks: state.pencilMarks ?? []
-      });
-      if (localSave) window.localStorage.setItem(saveKey, payload);
+      };
+      if (localSave) window.localStorage.setItem(saveKey, JSON.stringify(game));
       else {
-        const response = await fetch("/api/save", {
-          method: "PUT", headers: { "Content-Type": "application/json" }, body: payload
+        const active = savedBoards.get(before.puzzle);
+        const id = copy ? undefined : active?.id;
+        const enteredName = get("game-name").value.trim();
+        const name = copy && enteredName === active?.name ? "" : enteredName;
+        const url = namedSaves ? (id ? `/api/games/${id}` : "/api/games") : "/api/save";
+        const response = await fetch(url, {
+          method: namedSaves && !id ? "POST" : "PUT", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(namedSaves ? { game, name } : game)
         });
         if (!response.ok) throw new Error("Save request failed");
+        if (namedSaves) {
+          const entry = await response.json();
+          savedBoards.set(before.puzzle, entry);
+          if (state.puzzle === before.puzzle) get("game-name").value = entry.name;
+          await refreshSavedGames(entry.id).catch(() => {});
+          saveStatus.textContent = `Saved ${entry.name}.`;
+          return;
+        }
       }
       saveStatus.textContent = localSave ? "Game saved in this browser." : "Game saved.";
       return;
     }
     let saved;
+    let entry;
     if (localSave) saved = JSON.parse(window.localStorage.getItem(saveKey));
     else {
-      const response = await fetch("/api/save");
+      if (automatic) await refreshSavedGames().catch(() => {});
+      const url = !automatic && namedSaves && savedGames.value ? `/api/games/${savedGames.value}` : "/api/save";
+      const response = await fetch(url);
       if (!response.ok) throw new Error("Load request failed");
-      ({ game: saved } = await response.json());
+      entry = await response.json();
+      saved = entry.game;
     }
     if (!saved) saveStatus.textContent = automatic ? "" : "There’s no saved game yet.";
     else if (!isSavedGame(saved)) saveStatus.textContent = "The saved game could not be read.";
@@ -369,6 +417,10 @@ async function useGameSave(saving, automatic = false) {
     else {
       selectedCell = null;
       const restored = restoreGame(saved);
+      if (entry?.id) {
+        savedBoards.set(restored.puzzle, { id: entry.id, name: entry.name });
+        savedGames.value = String(entry.id);
+      }
       if (automatic) {
         state = restored;
         resetDeduction();
@@ -384,10 +436,12 @@ async function useGameSave(saving, automatic = false) {
   } finally {
     saveGameButton.disabled = false;
     resumeGameButton.disabled = false;
+    saveCopyButton.disabled = false;
   }
 }
 
 saveGameButton.addEventListener("click", () => useGameSave(true));
+saveCopyButton.addEventListener("click", () => useGameSave(true, false, true));
 resumeGameButton.addEventListener("click", () => useGameSave(false));
 get("check-puzzle").addEventListener("click", () => {
   const { solution } = originalPuzzleAnalysis();

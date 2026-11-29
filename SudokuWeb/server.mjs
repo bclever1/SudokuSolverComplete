@@ -1,7 +1,8 @@
 import { createServer } from "node:http";
-import { randomUUID } from "node:crypto";
-import { mkdir, readFile, rename, rm, writeFile } from "node:fs/promises";
+import { mkdirSync, readFileSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { resolve } from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { Readable } from "node:stream";
 import { fileURLToPath } from "node:url";
 import solver from "./solver.js";
@@ -12,7 +13,44 @@ const port = Number(process.env.SUDOKU_PORT || "5152");
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error("Invalid SUDOKU_PORT.");
 const origin = `http://${host}:${port}`;
 const dataDir = process.env.SUDOKU_DATA || fileURLToPath(new URL("./data/", import.meta.url));
-const saveFile = resolve(dataDir, "saved-game.json");
+mkdirSync(dataDir, { recursive: true });
+const db = new DatabaseSync(resolve(dataDir, "games.sqlite"));
+db.exec(`PRAGMA busy_timeout = 5000;
+  CREATE TABLE IF NOT EXISTS saved_games (
+    id INTEGER PRIMARY KEY, name TEXT NOT NULL, game TEXT NOT NULL, updated_at INTEGER NOT NULL,
+    legacy INTEGER NOT NULL DEFAULT 0
+  );
+  CREATE UNIQUE INDEX IF NOT EXISTS one_legacy_save ON saved_games(legacy) WHERE legacy = 1;`);
+const latest = db.prepare("SELECT id, name, game FROM saved_games ORDER BY updated_at DESC LIMIT 1");
+const byId = db.prepare("SELECT id, name, game FROM saved_games WHERE id = ?");
+const legacySlot = db.prepare("SELECT id FROM saved_games WHERE legacy = 1");
+const list = db.prepare("SELECT id, name, updated_at AS updatedAt FROM saved_games ORDER BY updated_at DESC");
+const insert = db.prepare(`INSERT INTO saved_games (name, game, updated_at, legacy) VALUES (
+  COALESCE(NULLIF(?, ''), 'Game ' || (SELECT COALESCE(MAX(id), 0) + 1 FROM saved_games)), ?,
+  MAX(?, (SELECT COALESCE(MAX(updated_at), 0) + 1 FROM saved_games)), ?
+) RETURNING id, name`);
+const updateSave = db.prepare(`UPDATE saved_games SET name = COALESCE(NULLIF(?, ''), name), game = ?,
+  updated_at = MAX(?, (SELECT MAX(updated_at) + 1 FROM saved_games)) WHERE id = ? RETURNING id, name`);
+
+db.exec("BEGIN IMMEDIATE");
+try {
+  if (!db.prepare("PRAGMA user_version").get().user_version) {
+    if (!latest.get()) {
+      try {
+        const game = JSON.parse(readFileSync(resolve(dataDir, "saved-game.json"), "utf8"));
+        if (!solver.isSavedGame(game)) throw new Error("Invalid legacy Sudoku save.");
+        insert.get("Previous save", JSON.stringify(game), Date.now(), 1);
+      } catch (error) {
+        if (error.code !== "ENOENT") throw error;
+      }
+    }
+    db.exec("PRAGMA user_version = 1");
+  }
+  db.exec("COMMIT");
+} catch (error) {
+  db.exec("ROLLBACK");
+  throw error;
+}
 const files = new Map([
   ["/", ["index.html", "text/html"]],
   ["/index.html", ["index.html", "text/html"]],
@@ -23,41 +61,41 @@ const files = new Map([
 const json = (body, status = 200) => Response.json(body, {
   status, headers: { "Cache-Control": "no-store" }
 });
-let pendingSave = Promise.resolve();
-
-async function savedGame(request) {
+async function savedGames(request, path) {
+  const legacy = path === "/api/save";
+  const collection = path === "/api/games";
+  const idMatch = path.match(/^\/api\/games\/([1-9]\d{0,14})$/);
+  if (!legacy && !collection && !idMatch) return json({ error: "Saved game not found." }, 404);
+  const id = idMatch ? Number(idMatch[1]) : undefined;
   if (request.method === "GET") {
-    await pendingSave;
-    try {
-      return json({ game: JSON.parse(await readFile(saveFile, "utf8")) });
-    } catch (error) {
-      if (error.code === "ENOENT") return json({ game: null });
-      throw error;
-    }
+    if (collection) return json({ games: list.all() });
+    const row = legacy ? latest.get() : byId.get(id);
+    if (!row) return legacy ? json({ game: null }) : json({ error: "Saved game not found." }, 404);
+    return json({ ...row, game: JSON.parse(row.game) });
   }
-  if (request.method !== "PUT") return json({ error: "Use GET or PUT." }, 405);
+  const method = collection ? "POST" : "PUT";
+  if (request.method !== method) return json({ error: `Use GET or ${method}.` }, 405);
   const caller = request.headers.get("origin");
   if (caller && caller !== origin) return json({ error: "Use the Sudoku app to save." }, 403);
-  let game;
+  let body;
   try {
-    game = await readJson(request, 8192);
+    body = await readJson(request, 8192);
   } catch (error) {
     return error instanceof Response ? error : json({ error: "Send a saved game as JSON." }, 400);
   }
+  const game = legacy ? body : body?.game;
+  const name = legacy ? "" : body?.name ?? "";
   if (!solver.isSavedGame(game)) return json({ error: "Invalid saved game." }, 400);
-  const save = pendingSave.then(async () => {
-    await mkdir(dataDir, { recursive: true });
-    const temporary = resolve(dataDir, `save-${randomUUID()}.tmp`);
-    try {
-      await writeFile(temporary, JSON.stringify(game), { flag: "wx" });
-      await rename(temporary, saveFile);
-    } finally {
-      await rm(temporary, { force: true });
-    }
-  });
-  pendingSave = save.catch(() => {});
-  await save;
-  return json({ saved: true });
+  if (typeof name !== "string" || name.trim().length > 64) {
+    return json({ error: "Use a game name of up to 64 characters." }, 400);
+  }
+  const target = legacy ? legacySlot.get()?.id : id;
+  const data = JSON.stringify(game);
+  const entry = target === undefined
+    ? insert.get(name.trim(), data, Date.now(), Number(legacy))
+    : updateSave.get(name.trim(), data, Date.now(), target);
+  return entry ? json({ saved: true, ...entry }, collection ? 201 : 200)
+    : json({ error: "Saved game not found." }, 404);
 }
 
 async function route(incoming) {
@@ -75,7 +113,10 @@ async function route(incoming) {
       options.duplex = "half";
     }
     const request = new Request(url, options);
-    return path === "/api/save" ? savedGame(request) : handleApi(request, solver);
+    if (path === "/api/save" || path === "/api/games" || path.startsWith("/api/games/")) {
+      return savedGames(request, path);
+    }
+    return handleApi(request, solver);
   }
   const file = files.get(path);
   if (!file) return new Response("Not found", { status: 404 });

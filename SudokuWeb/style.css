@@ -38,6 +38,8 @@ button:focus-visible { outline: 3px solid #0d8180; outline-offset: 2px; }
 #puzzle-error { color: #991b39; }
 #puzzle-error:empty { display: none; }
 .game-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .4rem; margin-bottom: .65rem; }
+.game-controls label { display: flex; align-items: center; gap: .4rem; }
+.game-controls input, .game-controls select { font: inherit; max-width: 12rem; border: 1px solid var(--line); border-radius: .45rem; padding: .35rem .45rem; }
 #save-status:not(:empty) { flex-basis: 100%; }
 input[type=checkbox] { accent-color: var(--teal); }
 #board { display: grid; grid-template-columns: repeat(9, minmax(0, 1fr)); border: 2px solid var(--ink); background: var(--ink); }

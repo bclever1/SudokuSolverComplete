@@ -11,8 +11,8 @@ $ruleName = 'SudokuSolver-LAN'
 $installation = Join-Path $env:ProgramData 'SudokuSolver'
 $nodeExe = (Get-Command node.exe -ErrorAction Stop).Source
 $nodeVersion = & $nodeExe --version
-if ($nodeVersion -notmatch '^v(\d+)\.' -or [int]$Matches[1] -lt 22) {
-    throw 'Install Node.js 22 or newer before running this installer.'
+if ([version]($nodeVersion -replace '^v', '') -lt [version]'22.13.0') {
+    throw 'Install Node.js 22.13 or newer before running this installer.'
 }
 if ($ListenAddress.AddressFamily -ne [System.Net.Sockets.AddressFamily]::InterNetwork -or
     -not (Get-NetIPAddress -AddressFamily IPv4 -IPAddress $ListenAddress.IPAddressToString -ErrorAction SilentlyContinue)) {

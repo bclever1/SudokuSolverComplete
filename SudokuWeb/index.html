@@ -47,7 +47,10 @@
           </form>
         </details>
         <div class="game-controls">
+          <label id="game-name-control" hidden>Game name <input id="game-name" maxlength="64" placeholder="Optional"></label>
           <button id="save-game" type="button">Save game</button>
+          <button id="save-game-copy" type="button" hidden>Save as new</button>
+          <label id="saved-games-control" hidden>Saved games <select id="saved-games"></select></label>
           <button id="resume-game" type="button">Resume saved game</button>
           <p id="save-status" role="status"></p>
         </div>

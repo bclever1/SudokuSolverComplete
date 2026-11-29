@@ -14,19 +14,19 @@ Turn on **Edit candidates** and click a candidate to remove it from view and fro
 
 Turn on **Enter candidates**, select an empty cell, and type your pencil marks. For example, enter `257` and select **Save pencil marks**. These marks are separate from the solver's candidates. Turn off **Auto candidates** to see just your own marks. **Clear pencil marks** erases your marks for the selected cell.
 
-Select **Save game** to save the current board and candidate changes. The app opens the most recent save automatically on reload. Select **Resume saved game** to reopen it while playing. The hosted app stores one save per signed-in account, so it can be resumed on another device. Opening the HTML file directly stores the save in that browser.
+On KARPOV, enter a **Game name** and select **Save game**. Choose any entry under **Saved games** and select **Resume saved game** to open it. **Save game** updates the current game's slot. **Save as new** keeps a separate copy. The most recent save opens automatically on reload. The ChatGPT-hosted version and the HTML file use their existing single save.
 
 The browser engine supports naked singles, hidden singles, naked pairs, pointing pairs or triples, claiming candidates, hidden pairs, X-Wing, Finned X-Wing, Skyscraper, 2-String Kite, XY-Wing, W-Wing, and Alternating Inference Chain (AIC). For elimination techniques it looks for a pattern that immediately creates a naked or hidden single, then falls back to an elimination-only step. It applies at most one placement per step. AIC checks open chains of up to 11 links between individual candidates.
 
 ## Run on a LAN server
 
-With Node.js 22 or newer, run `node server.mjs`. The local default is `http://127.0.0.1:5152`. To open the app from another machine, set `SUDOKU_HOST` to the server's LAN IPv4 address before starting it and allow inbound TCP traffic on port 5152 from your local subnet. Use that same address in the browser. The optional `SUDOKU_PORT` and `SUDOKU_DATA` environment variables change the port and save directory.
+With Node.js 22.13 or newer, run `node server.mjs`. The local default is `http://127.0.0.1:5152`. To open the app from another machine, set `SUDOKU_HOST` to the server's LAN IPv4 address before starting it and allow inbound TCP traffic on port 5152 from your local subnet. Use that same address in the browser. The optional `SUDOKU_PORT` and `SUDOKU_DATA` environment variables change the port and save directory.
 
-The LAN app has one shared save stored on the server. The browser and JSON API use the same address, and all devices that can reach this app can read or replace the save. For the API routes, open `/api`.
+The LAN app stores named saves in `data/games.sqlite`. On first run it imports the old `saved-game.json` as **Previous save** and keeps the original file as a backup. Devices that can reach the app share the same games. The browser and JSON API use the same address. Use `GET /api/games` to list saves, `POST /api/games` to create one, and `GET` or `PUT /api/games/{id}` to load or update it. The create and update body contains `name` and `game`.
 
 ### Install on KARPOV
 
-From a machine with SSH access, copy the `SudokuWeb` folder to KARPOV. The SSH user is `Administrator` and the current LAN address is `192.168.50.200`. Run from an elevated PowerShell session on KARPOV with Node.js 22 or newer installed:
+From a machine with SSH access, copy the `SudokuWeb` folder to KARPOV. The SSH user is `Administrator` and the current LAN address is `192.168.50.200`. Run from an elevated PowerShell session on KARPOV with Node.js 22.13 or newer installed:
 
 ```powershell
 .\Install-Sudoku.ps1 -ListenAddress 192.168.50.200
@@ -36,7 +36,7 @@ The installer creates a separate `SudokuSolver` scheduled task and a LAN firewal
 
 ### Watch for updates
 
-From a clone of this repository on a Windows machine with Git, Node.js 22 or newer, and working noninteractive SSH and SCP access to `Administrator@192.168.50.200`, run:
+From a clone of this repository on a Windows machine with Git, Node.js 22.13 or newer, and working noninteractive SSH and SCP access to `Administrator@192.168.50.200`, run:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\SudokuWeb\Watch-Sudoku.ps1
