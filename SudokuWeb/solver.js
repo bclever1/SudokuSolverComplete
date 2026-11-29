@@ -170,6 +170,39 @@
     }
   }
 
+  function* finnedXWings(candidates) {
+    for (const { bases, covers, coverIndex } of lineOrientations) {
+      for (const digit of digits) {
+        const lines = bases.map(base => ({
+          base, positions: base.cells.filter(index => candidates[index].includes(digit))
+        }));
+        const plainLines = lines.filter(({ positions }) => positions.length === 2);
+        const finnedLines = lines.filter(({ positions }) => positions.length > 2);
+        for (const plain of plainLines) {
+          const aligned = plain.positions.map(coverIndex);
+          for (const finned of finnedLines) {
+            const corners = finned.positions.filter(index => aligned.includes(coverIndex(index)));
+            if (corners.length !== 2) continue;
+            const fins = finned.positions.filter(index => !aligned.includes(coverIndex(index)));
+            const finBox = box(fins[0]);
+            if (!fins.every(index => box(index) === finBox) ||
+                !corners.some(index => box(index) === finBox)) continue;
+            const unit = boxes[finBox];
+            const removals = unit.cells.filter(index =>
+              aligned.includes(coverIndex(index)) && !finned.base.cells.includes(index) &&
+              !plain.base.cells.includes(index) && candidates[index].includes(digit)
+            ).map(index => ({ index, digit }));
+            if (!removals.length) continue;
+            const crossed = aligned.map(index => covers[index].name).join(" and ");
+            const finNames = fins.map(cellName).join(" and ");
+            yield { sources: [...plain.positions, ...finned.positions], removals,
+              reason: `${plain.base.name} and ${finned.base.name} form an X-Wing on ${digit} across ${crossed} unless ${digit} goes in a fin at ${finNames}. The X-Wing would clear the marked candidates, and a ${digit} in any fin would also clear them because they share ${unit.name}.` };
+          }
+        }
+      }
+    }
+  }
+
   function* skyscrapers(candidates) {
     for (const { bases, covers, coverIndex } of lineOrientations) {
       for (const digit of digits) {
@@ -284,6 +317,7 @@
     { id: "claiming", name: "Claiming candidates", find: claimingCandidates },
     { id: "hidden-pair", name: "Hidden pair", find: hiddenPairs },
     { id: "x-wing", name: "X-Wing", find: xWings },
+    { id: "finned-x-wing", name: "Finned X-Wing", find: finnedXWings },
     { id: "skyscraper", name: "Skyscraper", find: skyscrapers },
     { id: "two-string-kite", name: "2-String Kite", find: twoStringKites },
     { id: "xy-wing", name: "XY-Wing", find: xyWings },
