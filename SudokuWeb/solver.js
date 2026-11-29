@@ -270,8 +270,8 @@
     const validLists = lists => Array.isArray(lists) && lists.length <= 81 &&
       lists.every(list => list === null || (Array.isArray(list) && list.length <= 9 &&
         list.every(digit => digits.includes(digit))));
-    return game?.version === 1 && validGrid(game.values) && validGrid(game.puzzle) &&
-      [game.excluded, game.manualExcluded, game.customCandidates].every(validLists) &&
+    return [1, 2].includes(game?.version) && validGrid(game.values) && validGrid(game.puzzle) &&
+      [game.excluded, game.manualExcluded, game.version === 1 ? game.customCandidates : game.pencilMarks].every(validLists) &&
       Array.isArray(game.applied) && game.applied.length <= 81 &&
       game.applied.every(index => Number.isInteger(index) && index >= 0 && index < 81);
   }

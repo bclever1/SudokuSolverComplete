@@ -10,9 +10,9 @@ Use **Enter puzzle** to type or paste a full grid as nine lines or one 81-charac
 
 For a loaded puzzle with one solution, **Puzzle progress** counts correctly filled cells, including the starting clues. **Check puzzle** reports whether the filled cells are correct. For a grid without a verified unique solution, it checks whether the current entries admit any solutions.
 
-Turn on **Edit candidates** and click a candidate to remove it from view and from the solver's candidate list. Use **Undo** to restore it. Turn off **Edit candidates** to enter digits again.
+Turn on **Edit candidates** and click a candidate to remove it from view and from the solver's candidate list. Manual removals stay in effect as you fill in the grid. Use **Undo** to reverse a removal. Turn off **Edit candidates** to enter digits again.
 
-Turn on **Enter candidates**, select an empty cell, and type the digits you want to keep. For example, enter `257` and select **Save candidates**. The solver uses your saved list. **Use automatic candidates** restores the candidates that the board and applied techniques allow.
+Turn on **Enter candidates**, select an empty cell, and type your pencil marks. For example, enter `257` and select **Save pencil marks**. These marks are separate from the solver's candidates. Turn off **Auto candidates** to see just your own marks. **Clear pencil marks** erases your marks for the selected cell.
 
 Select **Save game** to save the current board and candidate changes. Select **Resume saved game** to reopen the most recent save. The hosted app stores one save per signed-in account, so it can be resumed on another device. Opening the HTML file directly stores the save in that browser.
 

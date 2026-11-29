@@ -74,9 +74,8 @@ const grid = cells.map(index => {
     const values = state.values.slice();
     values[index] = digit;
     selectedCell = index;
-    const customCandidates = state.customCandidates?.slice() ?? [];
-    delete customCandidates[index];
-    update({ ...state, values, excluded: [], manualExcluded: [], customCandidates, applied: state.applied.filter(cell => cell !== index) },
+    const excluded = state.values[index] ? [] : state.excluded;
+    update({ ...state, values, excluded, applied: state.applied.filter(cell => cell !== index) },
       "Board updated", "Check a technique against the new board.");
   });
   input.addEventListener("keydown", event => {
@@ -131,13 +130,9 @@ function render() {
   renderProgress();
   if (evaluatedState !== state) {
     evaluatedState = state;
-    const excluded = cells.map(index => {
-      const custom = state.customCandidates?.[index];
-      return [
-        ...(state.excluded[index] ?? []), ...(state.manualExcluded?.[index] ?? []),
-        ...digits.filter(digit => custom && !custom.includes(digit))
-      ];
-    });
+    const excluded = cells.map(index => [
+      ...(state.excluded[index] ?? []), ...(state.manualExcluded?.[index] ?? [])
+    ]);
     view = inspect(state.values, excluded);
     results = new Map(techniques.map(technique => [
       technique, view.issues.size || !view.empty ? null : check(view.candidates, technique)
@@ -152,7 +147,7 @@ function render() {
   });
   const editing = get("edit-notes").checked;
   const entering = get("enter-notes").checked;
-  const showNotes = get("notes").checked || editing || entering;
+  const showAutomatic = get("notes").checked || editing;
   get("candidate-help").hidden = !editing;
   renderCandidateEntry(entering);
   const preview = revealed ? deduction : null;
@@ -161,6 +156,7 @@ function render() {
     const value = state.values[index] || "";
     if (input.value !== String(value)) input.value = value;
     const candidates = view.candidates[index];
+    const pencilMarks = state.pencilMarks?.[index] ?? [];
     const removals = preview?.removals?.filter(item => item.index === index) ?? [];
     cell.classList.toggle("source", Boolean(preview?.sources.includes(index)));
     cell.classList.toggle("removal", removals.length > 0);
@@ -174,21 +170,27 @@ function render() {
     input.readOnly = editing || entering;
     input.tabIndex = editing ? -1 : 0;
     input.setAttribute("aria-invalid", String(view.issues.has(index)));
-    input.setAttribute("aria-description", !value && showNotes ? `Candidates: ${candidates.join(", ") || "none"}` : "");
-    notes.hidden = Boolean(value) || !showNotes;
+    const description = [];
+    if (!value && showAutomatic) description.push(`Candidates: ${candidates.join(", ") || "none"}`);
+    if (!value && pencilMarks.length) description.push(`Pencil marks: ${pencilMarks.join(", ")}`);
+    input.setAttribute("aria-description", description.join(". "));
+    notes.hidden = Boolean(value) || (!showAutomatic && !pencilMarks.length && !removals.length);
     notes.setAttribute("aria-hidden", String(!editing));
     marks.forEach((mark, offset) => {
       const digit = digits[offset];
-      const present = candidates.includes(digit);
+      const penciled = pencilMarks.includes(digit);
+      const removedByHint = removals.some(item => item.digit === digit);
+      const present = penciled || removedByHint || (showAutomatic && candidates.includes(digit));
       const editable = editing && present;
       mark.textContent = present ? digit : "";
       mark.disabled = !editable;
+      mark.classList.toggle("pencil-mark", penciled);
       if (editable) {
         mark.setAttribute("aria-label", `Remove candidate ${digit} in ${cellName(index)}`);
       } else {
         mark.removeAttribute("aria-label");
       }
-      mark.classList.toggle("removed", removals.some(item => item.digit === digit));
+      mark.classList.toggle("removed", removedByHint);
     });
   });
   get("board-status").textContent = view.issues.size ? "The board has a conflict. Check the marked cells."
@@ -215,11 +217,17 @@ function update(next, title, message) {
 }
 
 function removeCandidate(index, digit) {
-  if (!get("edit-notes").checked || !view.candidates[index].includes(digit)) return;
+  if (!get("edit-notes").checked || state.values[index]) return;
+  const pencilMarks = state.pencilMarks?.slice() ?? [];
+  const wasPenciled = pencilMarks[index]?.includes(digit);
+  const wasCandidate = view.candidates[index].includes(digit);
+  if (!wasPenciled && !wasCandidate) return;
+  if (wasPenciled) pencilMarks[index] = pencilMarks[index].filter(mark => mark !== digit);
   const manualExcluded = state.manualExcluded?.slice() ?? [];
-  manualExcluded[index] = [...(manualExcluded[index] ?? []), digit];
-  update({ ...state, manualExcluded }, `Removed candidate ${digit} in ${cellName(index)}`,
-    "Technique availability reflects your candidate changes.");
+  if (wasCandidate) manualExcluded[index] = [...(manualExcluded[index] ?? []), digit];
+  const label = wasCandidate ? "candidate" : "pencil mark";
+  update({ ...state, manualExcluded, pencilMarks }, `Removed ${label} ${digit} in ${cellName(index)}`,
+    wasCandidate ? "Technique availability reflects your candidate changes." : "Your pencil marks were updated.");
 }
 
 function renderCandidateEntry(entering) {
@@ -232,18 +240,16 @@ function renderCandidateEntry(entering) {
   candidateEntryState = state;
   get("candidate-error").textContent = "";
   if (index === null) return;
-  get("candidate-label").textContent = `Candidates for ${cellName(index)}`;
-  get("candidate-text").value = view.candidates[index].join("");
+  get("candidate-label").textContent = `Pencil marks for ${cellName(index)}`;
+  get("candidate-text").value = (state.pencilMarks?.[index] ?? []).join("");
 }
 
-function saveCandidates(candidates) {
+function savePencilMarks(marks) {
   const index = candidateEntryCell;
-  const customCandidates = state.customCandidates?.slice() ?? [];
-  const manualExcluded = state.manualExcluded?.slice() ?? [];
-  customCandidates[index] = candidates;
-  delete manualExcluded[index];
-  const title = candidates ? "Candidates saved" : "Automatic candidates restored";
-  update({ ...state, customCandidates, manualExcluded }, title, cellName(index));
+  const pencilMarks = state.pencilMarks?.slice() ?? [];
+  if ((pencilMarks[index] ?? []).join("") === marks.join("")) return;
+  pencilMarks[index] = marks;
+  update({ ...state, pencilMarks }, marks.length ? "Pencil marks saved" : "Pencil marks cleared", cellName(index));
 }
 
 function replaceBoard(values) {
@@ -299,20 +305,15 @@ get("candidate-entry").addEventListener("submit", event => {
   event.preventDefault();
   if (candidateEntryCell === null) return;
   const text = get("candidate-text").value.replace(/[\s,]/g, "");
-  if (!/^[1-9]+$/.test(text)) {
-    get("candidate-error").textContent = "Enter one or more digits from 1 to 9.";
+  if (!/^[1-9]*$/.test(text)) {
+    get("candidate-error").textContent = "Use digits from 1 to 9.";
     return;
   }
-  const candidates = [...new Set(Array.from(text, Number))].sort((a, b) => a - b);
-  const allowed = inspect(state.values, state.excluded).candidates[candidateEntryCell];
-  if (candidates.some(digit => !allowed.includes(digit))) {
-    get("candidate-error").textContent = "One or more digits are ruled out by the board or an applied technique.";
-    return;
-  }
-  saveCandidates(candidates);
+  get("candidate-error").textContent = "";
+  savePencilMarks([...new Set(Array.from(text, Number))].sort((a, b) => a - b));
 });
 get("reset-candidates").addEventListener("click", () => {
-  if (candidateEntryCell !== null) saveCandidates(null);
+  if (candidateEntryCell !== null) savePencilMarks([]);
 });
 
 const saveGameButton = get("save-game");
@@ -320,6 +321,17 @@ const resumeGameButton = get("resume-game");
 const saveStatus = get("save-status");
 const saveKey = "sudoku.saved-game.v1";
 const localSave = window.location.protocol === "file:";
+
+function restoreGame(saved) {
+  const { version, customCandidates, ...game } = saved;
+  if (version === 2) return game;
+  const manualExcluded = cells.map(index => {
+    const prior = saved.manualExcluded[index] ?? [];
+    const custom = customCandidates[index];
+    return custom ? [...new Set([...prior, ...digits.filter(digit => !custom.includes(digit))])] : prior;
+  });
+  return { ...game, manualExcluded, pencilMarks: customCandidates };
+}
 
 async function useGameSave(saving) {
   if (saveGameButton.disabled) return;
@@ -330,9 +342,9 @@ async function useGameSave(saving) {
   try {
     if (saving) {
       const payload = JSON.stringify({
-        version: 1, values: state.values, puzzle: state.puzzle, applied: state.applied,
+        version: 2, values: state.values, puzzle: state.puzzle, applied: state.applied,
         excluded: state.excluded, manualExcluded: state.manualExcluded ?? [],
-        customCandidates: state.customCandidates ?? []
+        pencilMarks: state.pencilMarks ?? []
       });
       if (localSave) window.localStorage.setItem(saveKey, payload);
       else {
@@ -356,7 +368,7 @@ async function useGameSave(saving) {
     else if (state !== before) saveStatus.textContent = "The board changed while loading. Select Resume saved game again.";
     else {
       selectedCell = null;
-      update(saved, "Saved game resumed", "Choose a technique to continue.");
+      update(restoreGame(saved), "Saved game resumed", "Choose a technique to continue.");
       saveStatus.textContent = "Saved game resumed.";
     }
   } catch {

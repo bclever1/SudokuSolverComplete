@@ -22,18 +22,18 @@
           <button id="hard-example" type="button">Load hard example</button>
           <button id="clear" type="button">Clear board</button>
           <button id="undo" type="button" disabled>Undo</button>
-          <label class="toggle"><input id="notes" type="checkbox" checked> Candidates</label>
+          <label class="toggle"><input id="notes" type="checkbox" checked> Auto candidates</label>
           <label class="toggle"><input id="edit-notes" type="checkbox"> Edit candidates</label>
           <label class="toggle"><input id="enter-notes" type="checkbox"> Enter candidates</label>
         </div>
-        <p id="candidate-help" hidden>Click a candidate to remove it. Use Undo to restore it.</p>
+        <p id="candidate-help" hidden>Click a candidate to remove it. Use Undo to reverse a removal.</p>
         <form id="candidate-entry" hidden>
-          <p id="candidate-prompt">Select an empty cell, then enter its candidates.</p>
+          <p id="candidate-prompt">Select an empty cell to enter your pencil marks.</p>
           <div id="candidate-controls" hidden>
-            <label id="candidate-label" for="candidate-text">Candidates</label>
+            <label id="candidate-label" for="candidate-text">Pencil marks</label>
             <input id="candidate-text" type="text" inputmode="numeric" autocomplete="off" aria-describedby="candidate-error">
-            <button type="submit">Save candidates</button>
-            <button id="reset-candidates" type="button">Use automatic candidates</button>
+            <button type="submit">Save pencil marks</button>
+            <button id="reset-candidates" type="button">Clear pencil marks</button>
           </div>
           <p id="candidate-error" role="alert"></p>
         </form>
