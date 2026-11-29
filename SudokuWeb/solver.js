@@ -99,6 +99,24 @@
     }
   }
 
+  function* claimingCandidates(candidates) {
+    for (const line of [...rows, ...columns]) {
+      for (const digit of digits) {
+        const sources = line.cells.filter(index => candidates[index].includes(digit));
+        if (sources.length < 2 || sources.length > 3) continue;
+        const boxIndex = box(sources[0]);
+        if (!sources.every(index => box(index) === boxIndex)) continue;
+        const unit = boxes[boxIndex];
+        const removals = unit.cells.filter(index =>
+          !line.cells.includes(index) && candidates[index].includes(digit)
+        ).map(index => ({ index, digit }));
+        if (!removals.length) continue;
+        yield { sources, removals,
+          reason: `Every spot for ${digit} in ${line.name} lies in ${unit.name}. That line must place its ${digit} inside the box, so remove ${digit} from the other cells in ${unit.name}.` };
+      }
+    }
+  }
+
   function* hiddenPairs(candidates) {
     for (const unit of units) {
       const pairs = new Map();
@@ -235,6 +253,7 @@
     { id: "hidden-single", name: "Hidden single", find: hiddenSingles },
     { id: "naked-pair", name: "Naked pair", find: nakedPairs },
     { id: "pointing", name: "Pointing pair or triple", find: pointingPairs },
+    { id: "claiming", name: "Claiming candidates", find: claimingCandidates },
     { id: "hidden-pair", name: "Hidden pair", find: hiddenPairs },
     { id: "x-wing", name: "X-Wing", find: xWings },
     { id: "skyscraper", name: "Skyscraper", find: skyscrapers },
