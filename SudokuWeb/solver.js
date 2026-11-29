@@ -202,6 +202,34 @@
     }
   }
 
+  function* wWings(candidates) {
+    const wings = cells.filter(index => candidates[index].length === 2);
+    const links = new Map(digits.map(digit => [digit, units.map(unit => ({
+      unit, positions: unit.cells.filter(index => candidates[index].includes(digit))
+    })).filter(({ positions }) => positions.length === 2)]));
+    for (const [index, first] of wings.entries()) {
+      const pair = candidates[first];
+      for (const second of wings.slice(index + 1)) {
+        if (!candidates[second].every(digit => pair.includes(digit))) continue;
+        for (const linked of pair) {
+          const excluded = pair.find(digit => digit !== linked);
+          for (const { unit, positions: [a, b] } of links.get(linked)) {
+            if ([a, b].includes(first) || [a, b].includes(second)) continue;
+            const connected = (peers[first].includes(a) && peers[second].includes(b)) ||
+              (peers[first].includes(b) && peers[second].includes(a));
+            if (!connected) continue;
+            const removals = peers[first].filter(index =>
+              peers[second].includes(index) && candidates[index].includes(excluded)
+            ).map(index => ({ index, digit: excluded }));
+            if (!removals.length) continue;
+            yield { sources: [first, second, a, b], removals,
+              reason: `${cellName(first)} and ${cellName(second)} each have candidates ${pair.join(" and ")}. The only spots for ${linked} in ${unit.name} are ${cellName(a)} and ${cellName(b)}, and each wing sees a different spot. Whichever spot takes ${linked} forces its wing to be ${excluded}. Remove ${excluded} from cells that see both wings.` };
+          }
+        }
+      }
+    }
+  }
+
   const techniques = [
     { id: "naked-single", name: "Naked single", find: nakedSingles },
     { id: "hidden-single", name: "Hidden single", find: hiddenSingles },
@@ -210,7 +238,8 @@
     { id: "hidden-pair", name: "Hidden pair", find: hiddenPairs },
     { id: "x-wing", name: "X-Wing", find: xWings },
     { id: "skyscraper", name: "Skyscraper", find: skyscrapers },
-    { id: "xy-wing", name: "XY-Wing", find: xyWings }
+    { id: "xy-wing", name: "XY-Wing", find: xyWings },
+    { id: "w-wing", name: "W-Wing", find: wWings }
   ];
 
   function eliminate(candidates, removals) {

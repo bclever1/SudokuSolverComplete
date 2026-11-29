@@ -16,7 +16,7 @@ Turn on **Enter candidates**, select an empty cell, and type your pencil marks. 
 
 Select **Save game** to save the current board and candidate changes. Select **Resume saved game** to reopen the most recent save. The hosted app stores one save per signed-in account, so it can be resumed on another device. Opening the HTML file directly stores the save in that browser.
 
-The browser engine supports naked singles, hidden singles, naked pairs, pointing pairs or triples, hidden pairs, X-Wing, Skyscraper, and XY-Wing. For elimination techniques it looks for a pattern that immediately creates a naked or hidden single, then falls back to an elimination-only step. It applies at most one placement per step.
+The browser engine supports naked singles, hidden singles, naked pairs, pointing pairs or triples, hidden pairs, X-Wing, Skyscraper, XY-Wing, and W-Wing. For elimination techniques it looks for a pattern that immediately creates a naked or hidden single, then falls back to an elimination-only step. It applies at most one placement per step.
 
 ## Run on a LAN server
 
