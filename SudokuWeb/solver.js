@@ -196,6 +196,34 @@
     }
   }
 
+  function* twoStringKites(candidates) {
+    for (const digit of digits) {
+      const pairsIn = lines => lines.map(line => ({
+        line, positions: line.cells.filter(index => candidates[index].includes(digit))
+      })).filter(({ positions }) => positions.length === 2);
+      const columnPairs = pairsIn(columns);
+      for (const { line: rowLine, positions: rowPair } of pairsIn(rows)) {
+        for (const { line: columnLine, positions: columnPair } of columnPairs) {
+          const sources = [...rowPair, ...columnPair];
+          if (new Set(sources).size !== 4) continue;
+          for (const [offset, nearRow] of rowPair.entries()) {
+            for (const [columnOffset, nearColumn] of columnPair.entries()) {
+              if (box(nearRow) !== box(nearColumn)) continue;
+              const farRow = rowPair[1 - offset];
+              const farColumn = columnPair[1 - columnOffset];
+              const removals = peers[farRow].filter(index =>
+                !sources.includes(index) && peers[farColumn].includes(index) && candidates[index].includes(digit)
+              ).map(index => ({ index, digit }));
+              if (!removals.length) continue;
+              yield { sources, removals,
+                reason: `${rowLine.name} and ${columnLine.name} each have two spots for ${digit}. ${cellName(nearRow)} and ${cellName(nearColumn)} share ${boxes[box(nearRow)].name}, so they cannot both be ${digit}. At least one far end, ${cellName(farRow)} or ${cellName(farColumn)}, must be ${digit}. Remove ${digit} from cells that see both far ends.` };
+            }
+          }
+        }
+      }
+    }
+  }
+
   function* xyWings(candidates) {
     for (const pivot of cells) {
       if (candidates[pivot].length !== 2) continue;
@@ -257,6 +285,7 @@
     { id: "hidden-pair", name: "Hidden pair", find: hiddenPairs },
     { id: "x-wing", name: "X-Wing", find: xWings },
     { id: "skyscraper", name: "Skyscraper", find: skyscrapers },
+    { id: "two-string-kite", name: "2-String Kite", find: twoStringKites },
     { id: "xy-wing", name: "XY-Wing", find: xyWings },
     { id: "w-wing", name: "W-Wing", find: wWings }
   ];
