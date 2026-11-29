@@ -1,6 +1,6 @@
 "use strict";
 
-const { cells, digits, cellName, inspect, techniques, check, analyzeSolutions } = Sudoku;
+const { cells, digits, cellName, inspect, techniques, check, analyzeSolutions, isSavedGame } = Sudoku;
 const example = "530070000600195000098000060800060003400803001700020006060000280000419005000080079";
 const hardExample = "100007090030020008009600500005300900010080002600004000300000010040000007007000300";
 const get = id => document.getElementById(id);
@@ -21,6 +21,8 @@ let results;
 const puzzleAnalyses = new WeakMap();
 let progressValues;
 let progressPuzzle;
+let candidateEntryCell = null;
+let candidateEntryState;
 const techniqueRows = techniques.map(technique => {
   const row = document.createElement("li");
   const indicator = document.createElement("input");
@@ -72,7 +74,9 @@ const grid = cells.map(index => {
     const values = state.values.slice();
     values[index] = digit;
     selectedCell = index;
-    update({ ...state, values, excluded: [], manualExcluded: [], applied: state.applied.filter(cell => cell !== index) },
+    const customCandidates = state.customCandidates?.slice() ?? [];
+    delete customCandidates[index];
+    update({ ...state, values, excluded: [], manualExcluded: [], customCandidates, applied: state.applied.filter(cell => cell !== index) },
       "Board updated", "Check a technique against the new board.");
   });
   input.addEventListener("keydown", event => {
@@ -127,9 +131,13 @@ function render() {
   renderProgress();
   if (evaluatedState !== state) {
     evaluatedState = state;
-    const excluded = cells.map(index => [
-      ...(state.excluded[index] ?? []), ...(state.manualExcluded?.[index] ?? [])
-    ]);
+    const excluded = cells.map(index => {
+      const custom = state.customCandidates?.[index];
+      return [
+        ...(state.excluded[index] ?? []), ...(state.manualExcluded?.[index] ?? []),
+        ...digits.filter(digit => custom && !custom.includes(digit))
+      ];
+    });
     view = inspect(state.values, excluded);
     results = new Map(techniques.map(technique => [
       technique, view.issues.size || !view.empty ? null : check(view.candidates, technique)
@@ -143,8 +151,10 @@ function render() {
     button.setAttribute("aria-label", `${technique.name}, ${available ? "available" : "unavailable"}`);
   });
   const editing = get("edit-notes").checked;
-  const showNotes = get("notes").checked || editing;
+  const entering = get("enter-notes").checked;
+  const showNotes = get("notes").checked || editing || entering;
   get("candidate-help").hidden = !editing;
+  renderCandidateEntry(entering);
   const preview = revealed ? deduction : null;
   const selectedDigit = state.values[selectedCell];
   grid.forEach(({ cell, input, notes, marks }, index) => {
@@ -160,7 +170,8 @@ function render() {
     cell.classList.toggle("match", Boolean(selectedDigit) && value === selectedDigit);
     cell.classList.toggle("selected-match", Boolean(selectedDigit) && index === selectedCell);
     cell.classList.toggle("edit-candidates", editing && !value);
-    input.readOnly = editing;
+    cell.classList.toggle("candidate-selected", entering && !value && index === selectedCell);
+    input.readOnly = editing || entering;
     input.tabIndex = editing ? -1 : 0;
     input.setAttribute("aria-invalid", String(view.issues.has(index)));
     input.setAttribute("aria-description", !value && showNotes ? `Candidates: ${candidates.join(", ") || "none"}` : "");
@@ -211,6 +222,30 @@ function removeCandidate(index, digit) {
     "Technique availability reflects your candidate changes.");
 }
 
+function renderCandidateEntry(entering) {
+  const index = entering && selectedCell !== null && !state.values[selectedCell] ? selectedCell : null;
+  get("candidate-entry").hidden = !entering;
+  get("candidate-prompt").hidden = index !== null;
+  get("candidate-controls").hidden = index === null;
+  if (candidateEntryCell === index && candidateEntryState === state) return;
+  candidateEntryCell = index;
+  candidateEntryState = state;
+  get("candidate-error").textContent = "";
+  if (index === null) return;
+  get("candidate-label").textContent = `Candidates for ${cellName(index)}`;
+  get("candidate-text").value = view.candidates[index].join("");
+}
+
+function saveCandidates(candidates) {
+  const index = candidateEntryCell;
+  const customCandidates = state.customCandidates?.slice() ?? [];
+  const manualExcluded = state.manualExcluded?.slice() ?? [];
+  customCandidates[index] = candidates;
+  delete manualExcluded[index];
+  const title = candidates ? "Candidates saved" : "Automatic candidates restored";
+  update({ ...state, customCandidates, manualExcluded }, title, cellName(index));
+}
+
 function replaceBoard(values) {
   selectedCell = null;
   update({ values, puzzle: values, excluded: [], applied: [] }, "Board ready", "Choose a technique and check for a step.");
@@ -252,7 +287,88 @@ get("puzzle-form").addEventListener("submit", event => {
   entry.querySelector("summary").focus();
 });
 get("notes").addEventListener("change", render);
-get("edit-notes").addEventListener("change", render);
+get("edit-notes").addEventListener("change", () => {
+  if (get("edit-notes").checked) get("enter-notes").checked = false;
+  render();
+});
+get("enter-notes").addEventListener("change", () => {
+  if (get("enter-notes").checked) get("edit-notes").checked = false;
+  render();
+});
+get("candidate-entry").addEventListener("submit", event => {
+  event.preventDefault();
+  if (candidateEntryCell === null) return;
+  const text = get("candidate-text").value.replace(/[\s,]/g, "");
+  if (!/^[1-9]+$/.test(text)) {
+    get("candidate-error").textContent = "Enter one or more digits from 1 to 9.";
+    return;
+  }
+  const candidates = [...new Set(Array.from(text, Number))].sort((a, b) => a - b);
+  const allowed = inspect(state.values, state.excluded).candidates[candidateEntryCell];
+  if (candidates.some(digit => !allowed.includes(digit))) {
+    get("candidate-error").textContent = "One or more digits are ruled out by the board or an applied technique.";
+    return;
+  }
+  saveCandidates(candidates);
+});
+get("reset-candidates").addEventListener("click", () => {
+  if (candidateEntryCell !== null) saveCandidates(null);
+});
+
+const saveGameButton = get("save-game");
+const resumeGameButton = get("resume-game");
+const saveStatus = get("save-status");
+const saveKey = "sudoku.saved-game.v1";
+const localSave = window.location.protocol === "file:";
+
+async function useGameSave(saving) {
+  if (saveGameButton.disabled) return;
+  saveGameButton.disabled = true;
+  resumeGameButton.disabled = true;
+  saveStatus.textContent = saving ? "Saving game…" : "Loading saved game…";
+  const before = state;
+  try {
+    if (saving) {
+      const payload = JSON.stringify({
+        version: 1, values: state.values, puzzle: state.puzzle, applied: state.applied,
+        excluded: state.excluded, manualExcluded: state.manualExcluded ?? [],
+        customCandidates: state.customCandidates ?? []
+      });
+      if (localSave) window.localStorage.setItem(saveKey, payload);
+      else {
+        const response = await fetch("/api/save", {
+          method: "PUT", headers: { "Content-Type": "application/json" }, body: payload
+        });
+        if (!response.ok) throw new Error("Save request failed");
+      }
+      saveStatus.textContent = localSave ? "Game saved in this browser." : "Game saved to your account.";
+      return;
+    }
+    let saved;
+    if (localSave) saved = JSON.parse(window.localStorage.getItem(saveKey));
+    else {
+      const response = await fetch("/api/save");
+      if (!response.ok) throw new Error("Load request failed");
+      ({ game: saved } = await response.json());
+    }
+    if (!saved) saveStatus.textContent = "There’s no saved game yet.";
+    else if (!isSavedGame(saved)) saveStatus.textContent = "The saved game could not be read.";
+    else if (state !== before) saveStatus.textContent = "The board changed while loading. Select Resume saved game again.";
+    else {
+      selectedCell = null;
+      update(saved, "Saved game resumed", "Choose a technique to continue.");
+      saveStatus.textContent = "Saved game resumed.";
+    }
+  } catch {
+    saveStatus.textContent = saving ? "Couldn’t save the game. Try again." : "Couldn’t load the saved game. Try again.";
+  } finally {
+    saveGameButton.disabled = false;
+    resumeGameButton.disabled = false;
+  }
+}
+
+saveGameButton.addEventListener("click", () => useGameSave(true));
+resumeGameButton.addEventListener("click", () => useGameSave(false));
 get("check-puzzle").addEventListener("click", () => {
   const { solution } = originalPuzzleAnalysis();
   const filled = state.values.filter(Boolean).length;

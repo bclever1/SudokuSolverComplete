@@ -120,12 +120,13 @@
     }
   }
 
+  const lineOrientations = [
+    { bases: rows, covers: columns, coverIndex: column },
+    { bases: columns, covers: rows, coverIndex: row }
+  ];
+
   function* xWings(candidates) {
-    const orientations = [
-      { bases: rows, covers: columns, coverIndex: column },
-      { bases: columns, covers: rows, coverIndex: row }
-    ];
-    for (const { bases, covers, coverIndex } of orientations) {
+    for (const { bases, covers, coverIndex } of lineOrientations) {
       for (const digit of digits) {
         const byPositions = new Map();
         for (const base of bases) {
@@ -151,13 +152,40 @@
     }
   }
 
+  function* skyscrapers(candidates) {
+    for (const { bases, covers, coverIndex } of lineOrientations) {
+      for (const digit of digits) {
+        const pairs = bases.map(base => ({
+          base, positions: base.cells.filter(index => candidates[index].includes(digit))
+        })).filter(({ positions }) => positions.length === 2);
+        for (const [index, first] of pairs.entries()) {
+          for (const second of pairs.slice(index + 1)) {
+            const aligned = first.positions.map(coverIndex)
+              .filter(line => second.positions.some(cell => coverIndex(cell) === line));
+            if (aligned.length !== 1) continue;
+            const [sharedLine] = aligned;
+            const sources = [...first.positions, ...second.positions];
+            const [roofA, roofB] = sources.filter(cell => coverIndex(cell) !== sharedLine);
+            const removals = peers[roofA].filter(cell =>
+              !sources.includes(cell) && peers[roofB].includes(cell) && candidates[cell].includes(digit)
+            ).map(index => ({ index, digit }));
+            if (!removals.length) continue;
+            yield { sources, removals,
+              reason: `${first.base.name} and ${second.base.name} each have two spots for ${digit}, with one spot from each in ${covers[sharedLine].name}. There can only be one ${digit} on that shared line, so at least one of ${cellName(roofA)} and ${cellName(roofB)} must contain ${digit}. Remove ${digit} from cells that see both.` };
+          }
+        }
+      }
+    }
+  }
+
   const techniques = [
     { id: "naked-single", name: "Naked single", find: nakedSingles },
     { id: "hidden-single", name: "Hidden single", find: hiddenSingles },
     { id: "naked-pair", name: "Naked pair", find: nakedPairs },
     { id: "pointing", name: "Pointing pair or triple", find: pointingPairs },
     { id: "hidden-pair", name: "Hidden pair", find: hiddenPairs },
-    { id: "x-wing", name: "X-Wing", find: xWings }
+    { id: "x-wing", name: "X-Wing", find: xWings },
+    { id: "skyscraper", name: "Skyscraper", find: skyscrapers }
   ];
 
   function eliminate(candidates, removals) {
@@ -236,7 +264,19 @@
     return count === 1 ? { count, solution } : { count };
   }
 
-  const api = { cells, digits, cellName, inspect, techniques, check, analyzeSolutions };
+  function isSavedGame(game) {
+    const validGrid = grid => Array.isArray(grid) && grid.length === 81 &&
+      grid.every(value => value === 0 || digits.includes(value));
+    const validLists = lists => Array.isArray(lists) && lists.length <= 81 &&
+      lists.every(list => list === null || (Array.isArray(list) && list.length <= 9 &&
+        list.every(digit => digits.includes(digit))));
+    return game?.version === 1 && validGrid(game.values) && validGrid(game.puzzle) &&
+      [game.excluded, game.manualExcluded, game.customCandidates].every(validLists) &&
+      Array.isArray(game.applied) && game.applied.length <= 81 &&
+      game.applied.every(index => Number.isInteger(index) && index >= 0 && index < 81);
+  }
+
+  const api = { cells, digits, cellName, inspect, techniques, check, analyzeSolutions, isSavedGame };
   if (typeof module === "object" && module.exports) module.exports = api;
   else root.Sudoku = api;
 })(globalThis);

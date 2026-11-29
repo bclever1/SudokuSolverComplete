@@ -24,8 +24,19 @@
           <button id="undo" type="button" disabled>Undo</button>
           <label class="toggle"><input id="notes" type="checkbox" checked> Candidates</label>
           <label class="toggle"><input id="edit-notes" type="checkbox"> Edit candidates</label>
+          <label class="toggle"><input id="enter-notes" type="checkbox"> Enter candidates</label>
         </div>
         <p id="candidate-help" hidden>Click a candidate to remove it. Use Undo to restore it.</p>
+        <form id="candidate-entry" hidden>
+          <p id="candidate-prompt">Select an empty cell, then enter its candidates.</p>
+          <div id="candidate-controls" hidden>
+            <label id="candidate-label" for="candidate-text">Candidates</label>
+            <input id="candidate-text" type="text" inputmode="numeric" autocomplete="off" aria-describedby="candidate-error">
+            <button type="submit">Save candidates</button>
+            <button id="reset-candidates" type="button">Use automatic candidates</button>
+          </div>
+          <p id="candidate-error" role="alert"></p>
+        </form>
         <details id="puzzle-entry">
           <summary>Enter puzzle</summary>
           <form id="puzzle-form">
@@ -35,6 +46,11 @@
             <button type="submit">Load puzzle</button>
           </form>
         </details>
+        <div class="game-controls">
+          <button id="save-game" type="button">Save game</button>
+          <button id="resume-game" type="button">Resume saved game</button>
+          <p id="save-status" role="status"></p>
+        </div>
         <div id="board" aria-label="Sudoku board"></div>
         <p id="board-status" role="status"></p>
         <div class="puzzle-progress">

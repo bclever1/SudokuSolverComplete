@@ -12,6 +12,10 @@ For a loaded puzzle with one solution, **Puzzle progress** counts correctly fill
 
 Turn on **Edit candidates** and click a candidate to remove it from view and from the solver's candidate list. Use **Undo** to restore it. Turn off **Edit candidates** to enter digits again.
 
-The browser engine supports naked singles, hidden singles, naked pairs, pointing pairs or triples, hidden pairs, and X-Wing. For elimination techniques it looks for a pattern that immediately creates a naked or hidden single, then falls back to an elimination-only step. It applies at most one placement per step.
+Turn on **Enter candidates**, select an empty cell, and type the digits you want to keep. For example, enter `257` and select **Save candidates**. The solver uses your saved list. **Use automatic candidates** restores the candidates that the board and applied techniques allow.
+
+Select **Save game** to save the current board and candidate changes. Select **Resume saved game** to reopen the most recent save. The hosted app stores one save per signed-in account, so it can be resumed on another device. Opening the HTML file directly stores the save in that browser.
+
+The browser engine supports naked singles, hidden singles, naked pairs, pointing pairs or triples, hidden pairs, X-Wing, and Skyscraper. For elimination techniques it looks for a pattern that immediately creates a naked or hidden single, then falls back to an elimination-only step. It applies at most one placement per step.
 
 To add a technique, register a finder in the `techniques` array in `solver.js`. A finder yields deductions with a reason, supporting cells, and either a placement or candidate removals. The interface builds its technique list from that registry.
