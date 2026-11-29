@@ -333,7 +333,7 @@ function restoreGame(saved) {
   return { ...game, manualExcluded, pencilMarks: customCandidates };
 }
 
-async function useGameSave(saving) {
+async function useGameSave(saving, automatic = false) {
   if (saveGameButton.disabled) return;
   saveGameButton.disabled = true;
   resumeGameButton.disabled = true;
@@ -363,12 +363,20 @@ async function useGameSave(saving) {
       if (!response.ok) throw new Error("Load request failed");
       ({ game: saved } = await response.json());
     }
-    if (!saved) saveStatus.textContent = "There’s no saved game yet.";
+    if (!saved) saveStatus.textContent = automatic ? "" : "There’s no saved game yet.";
     else if (!isSavedGame(saved)) saveStatus.textContent = "The saved game could not be read.";
     else if (state !== before) saveStatus.textContent = "The board changed while loading. Select Resume saved game again.";
     else {
       selectedCell = null;
-      update(restoreGame(saved), "Saved game resumed", "Choose a technique to continue.");
+      const restored = restoreGame(saved);
+      if (automatic) {
+        state = restored;
+        resetDeduction();
+        showResult("Saved game resumed", "Choose a technique to continue.");
+        render();
+      } else {
+        update(restored, "Saved game resumed", "Choose a technique to continue.");
+      }
       saveStatus.textContent = "Saved game resumed.";
     }
   } catch {
@@ -450,3 +458,4 @@ applyButton.addEventListener("click", () => {
 
 showResult("No technique checked", "Choose a technique, load an example, or clear the board to enter your own.");
 render();
+void useGameSave(false, true);

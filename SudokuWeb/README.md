@@ -14,7 +14,7 @@ Turn on **Edit candidates** and click a candidate to remove it from view and fro
 
 Turn on **Enter candidates**, select an empty cell, and type your pencil marks. For example, enter `257` and select **Save pencil marks**. These marks are separate from the solver's candidates. Turn off **Auto candidates** to see just your own marks. **Clear pencil marks** erases your marks for the selected cell.
 
-Select **Save game** to save the current board and candidate changes. Select **Resume saved game** to reopen the most recent save. The hosted app stores one save per signed-in account, so it can be resumed on another device. Opening the HTML file directly stores the save in that browser.
+Select **Save game** to save the current board and candidate changes. The app opens the most recent save automatically on reload. Select **Resume saved game** to reopen it while playing. The hosted app stores one save per signed-in account, so it can be resumed on another device. Opening the HTML file directly stores the save in that browser.
 
 The browser engine supports naked singles, hidden singles, naked pairs, pointing pairs or triples, claiming candidates, hidden pairs, X-Wing, Skyscraper, 2-String Kite, XY-Wing, and W-Wing. For elimination techniques it looks for a pattern that immediately creates a naked or hidden single, then falls back to an elimination-only step. It applies at most one placement per step.
 
