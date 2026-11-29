@@ -34,4 +34,16 @@ From a machine with SSH access, copy the `SudokuWeb` folder to KARPOV. The SSH u
 
 The installer creates a separate `SudokuSolver` scheduled task and a LAN firewall rule. Open `http://192.168.50.200:5152` from another machine to verify it. The save is stored in the installation's `data` folder.
 
+### Watch for updates
+
+From a clone of this repository on a Windows machine with Git, Node.js 22 or newer, and working noninteractive SSH and SCP access to `Administrator@192.168.50.200`, run:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\SudokuWeb\Watch-Sudoku.ps1
+```
+
+Keep the watcher running to check `origin/sudoku-web` every 60 seconds. The first run checks and deploys the current branch tip. Each candidate runs on loopback with a temporary save directory before the watcher installs it on KARPOV. The watcher checks the live solver and served assets and records the commit only after those checks pass. A failed check is logged and retried on the next poll. The installer preserves the shared save.
+
+Use `-IntervalSeconds 120` to change the poll interval, `-Once` to check and deploy at most once, or `-VerifyOnly` to smoke-test the latest commit locally without contacting KARPOV. Use a single watcher for KARPOV.
+
 To add a technique, register a finder in the `techniques` array in `solver.js`. A finder yields deductions with a reason, supporting cells, and either a placement or candidate removals. The interface builds its technique list from that registry.
