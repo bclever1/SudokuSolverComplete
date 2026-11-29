@@ -341,7 +341,7 @@ async function useGameSave(saving) {
         });
         if (!response.ok) throw new Error("Save request failed");
       }
-      saveStatus.textContent = localSave ? "Game saved in this browser." : "Game saved to your account.";
+      saveStatus.textContent = localSave ? "Game saved in this browser." : "Game saved.";
       return;
     }
     let saved;

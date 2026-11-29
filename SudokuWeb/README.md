@@ -18,4 +18,20 @@ Select **Save game** to save the current board and candidate changes. Select **R
 
 The browser engine supports naked singles, hidden singles, naked pairs, pointing pairs or triples, hidden pairs, X-Wing, and Skyscraper. For elimination techniques it looks for a pattern that immediately creates a naked or hidden single, then falls back to an elimination-only step. It applies at most one placement per step.
 
+## Run on a LAN server
+
+With Node.js 22 or newer, run `node server.mjs`. The local default is `http://127.0.0.1:5152`. To open the app from another machine, set `SUDOKU_HOST` to the server's LAN IPv4 address before starting it and allow inbound TCP traffic on port 5152 from your local subnet. Use that same address in the browser. The optional `SUDOKU_PORT` and `SUDOKU_DATA` environment variables change the port and save directory.
+
+The LAN app has one shared save stored on the server. The browser and JSON API use the same address, and all devices that can reach this app can read or replace the save. For the API routes, open `/api`.
+
+### Install on KARPOV
+
+From a machine with SSH access, copy the `SudokuWeb` folder to KARPOV. The SSH user is `Administrator` and the current LAN address is `192.168.50.200`. Run from an elevated PowerShell session on KARPOV with Node.js 22 or newer installed:
+
+```powershell
+.\Install-Sudoku.ps1 -ListenAddress 192.168.50.200
+```
+
+The installer creates a separate `SudokuSolver` scheduled task and a LAN firewall rule. Open `http://192.168.50.200:5152` from another machine to verify it. The save is stored in the installation's `data` folder.
+
 To add a technique, register a finder in the `techniques` array in `solver.js`. A finder yields deductions with a reason, supporting cells, and either a placement or candidate removals. The interface builds its technique list from that registry.

@@ -2,7 +2,7 @@ const json = (body, status = 200) => Response.json(body, {
   status, headers: { "Cache-Control": "no-store" }
 });
 
-async function readJson(request, maxBytes) {
+export async function readJson(request, maxBytes) {
   if (Number(request.headers.get("content-length")) > maxBytes) throw json({ error: "Request is too large." }, 413);
   const reader = request.body?.getReader();
   const decoder = new TextDecoder();
