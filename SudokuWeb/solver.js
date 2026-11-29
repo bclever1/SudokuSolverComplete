@@ -178,6 +178,30 @@
     }
   }
 
+  function* xyWings(candidates) {
+    for (const pivot of cells) {
+      if (candidates[pivot].length !== 2) continue;
+      const [x, y] = candidates[pivot];
+      const wings = peers[pivot].filter(index => candidates[index].length === 2);
+      for (const first of wings) {
+        const firstDigits = candidates[first];
+        if (!firstDigits.includes(x) || firstDigits.includes(y)) continue;
+        const z = firstDigits.find(digit => digit !== x);
+        for (const second of wings) {
+          const secondDigits = candidates[second];
+          if (!secondDigits.includes(y) || !secondDigits.includes(z)) continue;
+          const sources = [pivot, first, second];
+          const removals = peers[first].filter(index =>
+            index !== pivot && peers[second].includes(index) && candidates[index].includes(z)
+          ).map(index => ({ index, digit: z }));
+          if (!removals.length) continue;
+          yield { sources, removals,
+            reason: `${cellName(pivot)} can be ${x} or ${y}. If it is ${x}, ${cellName(first)} must be ${z}. If it is ${y}, ${cellName(second)} must be ${z}. Any cell that sees both wings can drop ${z}.` };
+        }
+      }
+    }
+  }
+
   const techniques = [
     { id: "naked-single", name: "Naked single", find: nakedSingles },
     { id: "hidden-single", name: "Hidden single", find: hiddenSingles },
@@ -185,7 +209,8 @@
     { id: "pointing", name: "Pointing pair or triple", find: pointingPairs },
     { id: "hidden-pair", name: "Hidden pair", find: hiddenPairs },
     { id: "x-wing", name: "X-Wing", find: xWings },
-    { id: "skyscraper", name: "Skyscraper", find: skyscrapers }
+    { id: "skyscraper", name: "Skyscraper", find: skyscrapers },
+    { id: "xy-wing", name: "XY-Wing", find: xyWings }
   ];
 
   function eliminate(candidates, removals) {
