@@ -6,6 +6,8 @@ Load the example or clear the board and enter your puzzle. The checkboxes in the
 
 Use **Clear hint** to hide the explanation and highlights and return to **Point it out** without changing the board.
 
+For **Bifurcation**, select **Choose a trial candidate**, click an empty cell with two candidates, and select the digit to try. Apply techniques on the trial board. **Discard trial** restores the game as it was. If the board reaches a contradiction, **Rule out candidate** restores the original board and eliminates the assumed digit. Trial positions cannot be saved.
+
 Use **Enter puzzle** to type or paste a full grid as nine lines or one 81-character line. Use `0` or `.` for blank cells, then select **Load puzzle**.
 
 For a loaded puzzle with one solution, **Puzzle progress** counts correctly filled cells, including the starting clues. **Check puzzle** reports whether the filled cells are correct. For a grid without a verified unique solution, it checks whether the current entries admit any solutions.

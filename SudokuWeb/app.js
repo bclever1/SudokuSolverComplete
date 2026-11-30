@@ -26,6 +26,8 @@ let candidateEntryState;
 const savedBoards = new WeakMap();
 let namedSaves = false;
 let listedPuzzle;
+let choosingTrial = false;
+let trial = null;
 const techniqueRows = techniques.map(technique => {
   const row = document.createElement("li");
   const indicator = document.createElement("input");
@@ -67,6 +69,10 @@ const grid = cells.map(index => {
     render();
   });
   input.addEventListener("input", () => {
+    if (choosingTrial || trial) {
+      input.value = state.values[index] || "";
+      return;
+    }
     const lastDigit = input.value.match(/[0-9]/g)?.at(-1);
     const digit = input.value && lastDigit === undefined ? state.values[index] : Number(lastDigit ?? 0);
     if (state.values[index] === digit) {
@@ -159,9 +165,9 @@ function render() {
     button.setAttribute("aria-pressed", String(technique === selectedTechnique));
     button.setAttribute("aria-label", `${technique.name}, ${available ? "available" : "unavailable"}`);
   });
-  const editing = get("edit-notes").checked;
-  const entering = get("enter-notes").checked;
-  const showAutomatic = get("notes").checked || editing;
+  const editing = !choosingTrial && !trial && get("edit-notes").checked;
+  const entering = !choosingTrial && !trial && get("enter-notes").checked;
+  const showAutomatic = get("notes").checked || editing || choosingTrial;
   get("candidate-help").hidden = !editing;
   renderCandidateEntry(entering);
   deduction = results.get(selectedTechnique);
@@ -182,7 +188,9 @@ function render() {
     cell.classList.toggle("selected-match", Boolean(selectedDigit) && index === selectedCell);
     cell.classList.toggle("edit-candidates", editing && !value);
     cell.classList.toggle("candidate-selected", entering && !value && index === selectedCell);
-    input.readOnly = editing || entering;
+    cell.classList.toggle("trial-choice", choosingTrial && index === selectedCell);
+    cell.classList.toggle("trial-assumption", trial?.index === index);
+    input.readOnly = editing || entering || choosingTrial || Boolean(trial);
     input.tabIndex = editing ? -1 : 0;
     input.setAttribute("aria-invalid", String(view.issues.has(index)));
     const description = [];
@@ -210,11 +218,87 @@ function render() {
   });
   get("board-status").textContent = view.issues.size ? "The board has a conflict. Check the marked cells."
     : view.empty ? `${view.empty} empty ${view.empty === 1 ? "cell" : "cells"}` : "Puzzle complete.";
-  get("undo").disabled = !history.length;
-  pointOutButton.hidden = !deduction || revealed;
+  get("undo").disabled = choosingTrial || history.length <= (trial?.historyLength ?? 0);
+  pointOutButton.hidden = choosingTrial || !deduction || revealed;
   applyButton.hidden = !deduction || !revealed;
   clearHintButton.hidden = !deduction || !revealed;
   if (preview) applyButton.textContent = preview.placement ? "Solve this step" : "Apply eliminations";
+  renderTrialControls();
+}
+
+function renderTrialControls() {
+  const active = choosingTrial || Boolean(trial);
+  const options = choosingTrial ? view.candidates[selectedCell] : null;
+  const canChoose = options?.length === 2;
+  const contradiction = Boolean(trial && view.issues.size);
+  get("start-trial").hidden = active;
+  get("start-trial").disabled = saveBusy || Boolean(view.issues.size) ||
+    !view.candidates.some(options => options.length === 2);
+  get("trial-options").hidden = !canChoose;
+  get("cancel-trial").hidden = !active;
+  get("cancel-trial").textContent = trial ? "Discard trial" : "Cancel selection";
+  get("reject-trial").hidden = !contradiction;
+  const status = get("trial-status");
+  status.hidden = !active;
+  if (canChoose) {
+    status.textContent = `Choose a candidate in ${cellName(selectedCell)} to test.`;
+    get("trial-first").textContent = `Try ${options[0]}`;
+    get("trial-second").textContent = `Try ${options[1]}`;
+  } else if (choosingTrial) {
+    status.textContent = "Select an empty cell with exactly two candidates.";
+  } else if (trial) {
+    const assumption = `Trial assumption\u2014${cellName(trial.index)} is ${trial.digit}.`;
+    status.textContent = contradiction ? `${assumption} The trial reached a contradiction.`
+      : !view.empty ? `${assumption} The trial reached a complete grid.`
+        : `${assumption} Apply techniques to see where it leads.`;
+  }
+  get("puzzle-progress").hidden = Boolean(trial);
+  for (const id of ["example", "hard-example", "clear", "edit-notes", "enter-notes", "check-puzzle"]) {
+    get(id).disabled = active;
+  }
+  get("puzzle-entry").hidden = active;
+  if (!saveBusy) {
+    for (const button of [saveGameButton, resumeGameButton, saveCopyButton]) button.disabled = active;
+  }
+}
+
+function beginTrial(offset) {
+  const options = view.candidates[selectedCell];
+  if (!choosingTrial || options?.length !== 2) return;
+  const digit = options[offset];
+  trial = { board: state, historyLength: history.length, index: selectedCell, digit };
+  choosingTrial = false;
+  const values = state.values.slice();
+  values[selectedCell] = digit;
+  state = { ...state, values };
+  resetDeduction();
+  showResult("Trial started", "Choose an available technique to continue.");
+  render();
+  get("cancel-trial").focus();
+}
+
+function endTrial(reject = false) {
+  if (reject && (!trial || !view.issues.size)) return;
+  if (!trial && !choosingTrial) return;
+  const previous = trial;
+  choosingTrial = false;
+  trial = null;
+  if (previous) {
+    state = previous.board;
+    history.length = previous.historyLength;
+  }
+  if (reject) {
+    const { index, digit } = previous;
+    const excluded = state.excluded.slice();
+    excluded[index] = [...(excluded[index] ?? []), digit];
+    update({ ...state, excluded }, `Ruled out ${digit} in ${cellName(index)}`,
+      "The trial led to a contradiction. The other candidate is now a naked single.");
+  } else {
+    resetDeduction();
+    showResult(previous ? "Trial discarded" : "Trial canceled", "Choose an available technique to continue.");
+    render();
+  }
+  get("start-trial").focus();
 }
 
 function resetDeduction() {
@@ -231,7 +315,7 @@ function update(next, title, message) {
 }
 
 function removeCandidate(index, digit) {
-  if (!get("edit-notes").checked || state.values[index]) return;
+  if (choosingTrial || trial || !get("edit-notes").checked || state.values[index]) return;
   const pencilMarks = state.pencilMarks?.slice() ?? [];
   const wasPenciled = pencilMarks[index]?.includes(digit);
   const wasCandidate = view.candidates[index].includes(digit);
@@ -259,6 +343,7 @@ function renderCandidateEntry(entering) {
 }
 
 function savePencilMarks(marks) {
+  if (choosingTrial || trial) return;
   const index = candidateEntryCell;
   const pencilMarks = state.pencilMarks?.slice() ?? [];
   if ((pencilMarks[index] ?? []).join("") === marks.join("")) return;
@@ -267,6 +352,7 @@ function savePencilMarks(marks) {
 }
 
 function replaceBoard(values) {
+  if (choosingTrial || trial) return;
   selectedCell = null;
   update({ values, puzzle: values, excluded: [], applied: [] }, "Board ready", "Choose an available technique to continue.");
 }
@@ -334,6 +420,7 @@ const saveGameButton = get("save-game");
 const resumeGameButton = get("resume-game");
 const saveCopyButton = get("save-game-copy");
 const saveStatus = get("save-status");
+let saveBusy = false;
 const savedGames = get("saved-games");
 const saveKey = "sudoku.saved-game.v1";
 const localSave = window.location.protocol === "file:";
@@ -370,10 +457,12 @@ async function refreshSavedGames(preferredId = savedGames.value) {
 }
 
 async function useGameSave(saving, automatic = false, copy = false) {
-  if (saveGameButton.disabled) return;
+  if (saveBusy || choosingTrial || trial) return;
+  saveBusy = true;
   saveGameButton.disabled = true;
   resumeGameButton.disabled = true;
   saveCopyButton.disabled = true;
+  get("start-trial").disabled = true;
   saveStatus.textContent = saving ? "Saving game…" : "Loading saved game…";
   const before = state;
   try {
@@ -441,9 +530,8 @@ async function useGameSave(saving, automatic = false, copy = false) {
   } catch {
     saveStatus.textContent = saving ? "Couldn’t save the game. Try again." : "Couldn’t load the saved game. Try again.";
   } finally {
-    saveGameButton.disabled = false;
-    resumeGameButton.disabled = false;
-    saveCopyButton.disabled = false;
+    saveBusy = false;
+    renderTrialControls();
   }
 }
 
@@ -451,6 +539,7 @@ saveGameButton.addEventListener("click", () => useGameSave(true));
 saveCopyButton.addEventListener("click", () => useGameSave(true, false, true));
 resumeGameButton.addEventListener("click", () => useGameSave(false));
 get("check-puzzle").addEventListener("click", () => {
+  if (choosingTrial || trial) return;
   const { solution } = originalPuzzleAnalysis();
   const filled = state.values.filter(Boolean).length;
   let message;
@@ -468,11 +557,27 @@ get("check-puzzle").addEventListener("click", () => {
   get("puzzle-check-result").textContent = message;
 });
 get("undo").addEventListener("click", () => {
+  if (choosingTrial || history.length <= (trial?.historyLength ?? 0)) return;
   state = history.pop();
   resetDeduction();
   showResult("Step undone", "Choose an available technique to continue.");
   render();
 });
+
+get("start-trial").addEventListener("click", () => {
+  if (saveBusy || get("start-trial").disabled) return;
+  choosingTrial = true;
+  resetDeduction();
+  if (view.candidates[selectedCell]?.length !== 2) {
+    selectedCell = view.candidates.findIndex(options => options.length === 2);
+  }
+  render();
+  grid[selectedCell].input.focus();
+});
+get("trial-first").addEventListener("click", () => beginTrial(0));
+get("trial-second").addEventListener("click", () => beginTrial(1));
+get("cancel-trial").addEventListener("click", () => endTrial());
+get("reject-trial").addEventListener("click", () => endTrial(true));
 
 clearHintButton.addEventListener("click", () => {
   if (!revealed) return;
@@ -483,7 +588,7 @@ clearHintButton.addEventListener("click", () => {
 });
 
 pointOutButton.addEventListener("click", () => {
-  if (!deduction || revealed) return;
+  if (choosingTrial || !deduction || revealed) return;
   revealed = true;
   const { placement, removals = [], reason } = deduction;
   const count = removals.length;

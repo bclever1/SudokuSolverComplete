@@ -56,7 +56,7 @@
         </div>
         <div id="board" aria-label="Sudoku board"></div>
         <p id="board-status" role="status"></p>
-        <div class="puzzle-progress">
+        <div id="puzzle-progress" class="puzzle-progress">
           <div class="progress-title">
             <label for="progress">Puzzle progress</label>
             <span id="progress-text"></span>
@@ -79,6 +79,17 @@
           <button id="apply" type="button" hidden>Solve this step</button>
           <button id="clear-hint" type="button" hidden>Clear hint</button>
         </div>
+        <section class="trial-controls" aria-labelledby="trial-title">
+          <h3 id="trial-title">Bifurcation</h3>
+          <button id="start-trial" type="button">Choose a trial candidate</button>
+          <p id="trial-status" role="status" hidden></p>
+          <div id="trial-options" hidden>
+            <button id="trial-first" type="button"></button>
+            <button id="trial-second" type="button"></button>
+          </div>
+          <button id="cancel-trial" type="button" hidden>Discard trial</button>
+          <button id="reject-trial" type="button" hidden>Rule out candidate</button>
+        </section>
       </section>
     </div>
   </main>
