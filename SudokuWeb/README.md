@@ -2,7 +2,7 @@
 
 Open `index.html` in a browser with the other files in the same folder. The app runs in the browser without any dependencies.
 
-Load the example or clear the board and enter your puzzle. The checkboxes in the technique list show which techniques can make progress. Choose a technique and select **Check technique** to confirm it. Select **Point it out** to see the explanation and highlighted cells. Select **Solve this step** or **Apply eliminations** to change the board. **Undo** restores the previous board and candidate eliminations. Editing a cell directly recalculates the candidates from the numbers currently on the board.
+Load the example or clear the board and enter your puzzle. The checkboxes in the technique list show which techniques can make progress. Choose a highlighted technique and select **Point it out** to see the explanation and highlighted cells. Select **Solve this step** or **Apply eliminations** to change the board. **Undo** restores the previous board and candidate eliminations. Editing a cell directly recalculates the candidates from the numbers currently on the board.
 
 Use **Clear hint** to hide the explanation and highlights and return to **Point it out** without changing the board.
 

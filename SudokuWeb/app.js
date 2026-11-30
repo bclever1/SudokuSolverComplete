@@ -36,10 +36,9 @@ const techniqueRows = techniques.map(technique => {
   button.type = "button";
   button.textContent = technique.name;
   button.addEventListener("click", () => {
-    if (selectedTechnique === technique) return;
     selectedTechnique = technique;
     resetDeduction();
-    showResult("Technique selected", "Select Check technique to continue.");
+    showTechniqueAvailability();
     render();
   });
   row.append(indicator, button);
@@ -79,7 +78,7 @@ const grid = cells.map(index => {
     selectedCell = index;
     const excluded = state.values[index] ? [] : state.excluded;
     update({ ...state, values, excluded, applied: state.applied.filter(cell => cell !== index) },
-      "Board updated", "Check a technique against the new board.");
+      "Board updated", "Choose an available technique to continue.");
   });
   input.addEventListener("keydown", event => {
     const row = Math.floor(index / 9);
@@ -104,6 +103,14 @@ const grid = cells.map(index => {
 function showResult(title, reason) {
   get("result-title").textContent = title;
   get("reason").textContent = reason;
+}
+
+function showTechniqueAvailability() {
+  if (results.get(selectedTechnique)) {
+    showResult("This technique works", "Select Point it out to see the deduction.");
+  } else {
+    showResult("No step found", `${selectedTechnique.name} has no available deduction on this board.`);
+  }
 }
 
 function originalPuzzleAnalysis() {
@@ -157,6 +164,7 @@ function render() {
   const showAutomatic = get("notes").checked || editing;
   get("candidate-help").hidden = !editing;
   renderCandidateEntry(entering);
+  deduction = results.get(selectedTechnique);
   const preview = revealed ? deduction : null;
   const selectedDigit = state.values[selectedCell];
   grid.forEach(({ cell, input, notes, marks }, index) => {
@@ -202,7 +210,6 @@ function render() {
   });
   get("board-status").textContent = view.issues.size ? "The board has a conflict. Check the marked cells."
     : view.empty ? `${view.empty} empty ${view.empty === 1 ? "cell" : "cells"}` : "Puzzle complete.";
-  get("check").disabled = Boolean(view.issues.size) || !view.empty;
   get("undo").disabled = !history.length;
   pointOutButton.hidden = !deduction || revealed;
   applyButton.hidden = !deduction || !revealed;
@@ -261,7 +268,7 @@ function savePencilMarks(marks) {
 
 function replaceBoard(values) {
   selectedCell = null;
-  update({ values, puzzle: values, excluded: [], applied: [] }, "Board ready", "Choose a technique and check for a step.");
+  update({ values, puzzle: values, excluded: [], applied: [] }, "Board ready", "Choose an available technique to continue.");
 }
 
 get("example").addEventListener("click", () => replaceBoard(Array.from(example, Number)));
@@ -463,14 +470,7 @@ get("check-puzzle").addEventListener("click", () => {
 get("undo").addEventListener("click", () => {
   state = history.pop();
   resetDeduction();
-  showResult("Step undone", "Check a technique against the restored board.");
-  render();
-});
-get("check").addEventListener("click", () => {
-  resetDeduction();
-  deduction = results.get(selectedTechnique);
-  if (!deduction) showResult("No step found", `${selectedTechnique.name} has no available deduction on this board.`);
-  else showResult("This technique works", "Select Point it out to see the deduction.");
+  showResult("Step undone", "Choose an available technique to continue.");
   render();
 });
 
@@ -506,10 +506,10 @@ applyButton.addEventListener("click", () => {
     applied.push(placement.index);
   }
   const title = placement ? `Placed ${placement.digit} in ${cellName(placement.index)}` : "Candidates eliminated";
-  update({ ...state, values, excluded, applied }, title, "Check another technique to continue.");
-  get("check").focus();
+  update({ ...state, values, excluded, applied }, title, "Choose an available technique to continue.");
+  techniqueRows.find(({ technique }) => technique === selectedTechnique).button.focus();
 });
 
-showResult("No technique checked", "Choose a technique, load an example, or clear the board to enter your own.");
+showResult("Choose a technique", "Select a highlighted technique to see its deduction.");
 render();
 void useGameSave(false, true);
